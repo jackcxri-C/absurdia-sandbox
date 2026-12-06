@@ -1,0 +1,703 @@
+:root {
+  --bg-void: #101216;
+  --bg-panel: #14181e;
+  --bg-elevated: #191e26;
+  --line-dim: #262e38;
+  --line-cyan: #3e5c5a;
+  --oxide-red: #a9372a;
+  --pass-green: #2f6b4f;
+  --warn-amber: #b5741f;
+  --cold-cyan: #3e5c5a;
+  --secret-purple: #8452a1;
+  --text-main: #d5dce3;
+  --text-muted: #7f8b98;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', 'SFMono-Regular',
+    'Liberation Mono', 'Courier New', 'Microsoft YaHei UI', monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-void);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button,
+input {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 16:9 响应式监控大屏主容器：无渐变、无圆角、无阴影玻璃态 */
+.console-shell {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  padding: 8px;
+  gap: 8px;
+  background-color: var(--bg-void);
+}
+
+/* 左侧 65% Sandbox 区域 */
+.sandbox-pane {
+  width: 65%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-cyan);
+  background-color: var(--bg-void);
+  position: relative;
+}
+
+.pane-topbar {
+  height: 34px;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  background-color: var(--bg-panel);
+  border-bottom: 1px solid var(--line-cyan);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  background-color: var(--pass-green);
+  display: inline-block;
+}
+
+.status-dot.paused {
+  background-color: var(--warn-amber);
+}
+
+.brand-code {
+  color: var(--warn-amber);
+  font-weight: 700;
+}
+
+.brand-sep {
+  color: var(--cold-cyan);
+}
+
+.brand-title {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.telemetry-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.telemetry-strip strong {
+  color: var(--text-main);
+}
+
+.canvas-stage {
+  flex: 1;
+  position: relative;
+  width: 100%;
+  height: calc(100% - 34px);
+  overflow: hidden;
+  background-color: var(--bg-void);
+}
+
+#sandbox-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.sandbox-legend {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 8px;
+  background-color: #101216;
+  border: 1px solid var(--line-dim);
+  font-size: 11px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.swatch {
+  width: 9px;
+  height: 9px;
+  display: inline-block;
+}
+
+.sw-green {
+  background-color: var(--pass-green);
+}
+.sw-red {
+  background-color: var(--oxide-red);
+}
+.sw-purple {
+  background-color: var(--secret-purple);
+}
+.sw-amber {
+  background-color: var(--warn-amber);
+}
+
+.agent-inspector {
+  position: absolute;
+  bottom: 8px;
+  left: 10px;
+  right: 10px;
+  padding: 5px 9px;
+  background-color: #101216;
+  border: 1px solid var(--line-cyan);
+  font-size: 11px;
+  color: var(--text-main);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 右侧 35% 监控仪表盘 */
+.dashboard-pane {
+  width: 35%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 340px;
+}
+
+.panel-block {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--line-dim);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* 冷战图纸角标修饰 */
+.panel-block::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 6px;
+  height: 6px;
+  border-top: 2px solid var(--cold-cyan);
+  border-left: 2px solid var(--cold-cyan);
+  pointer-events: none;
+}
+
+.panel-block::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  width: 6px;
+  height: 6px;
+  border-bottom: 2px solid var(--cold-cyan);
+  border-right: 2px solid var(--cold-cyan);
+  pointer-events: none;
+}
+
+.block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--line-dim);
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+  letter-spacing: 0.03em;
+}
+
+/* 顶部状态监控块 */
+.status-header-block {
+  border-color: var(--line-cyan);
+  gap: 5px;
+}
+
+.sim-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sim-running-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pass-green);
+  letter-spacing: 0.04em;
+}
+
+.sim-running-title.is-paused {
+  color: var(--warn-amber);
+}
+
+.sim-gen-badge {
+  padding: 2px 7px;
+  border: 1px solid var(--cold-cyan);
+  background-color: var(--bg-void);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.sim-gen-badge span {
+  color: var(--warn-amber);
+}
+
+.sim-sub-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.sim-sub-row strong {
+  color: var(--text-main);
+}
+
+.speed-controls {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.ctrl-chip {
+  background-color: var(--bg-void);
+  color: var(--text-muted);
+  border: 1px solid var(--line-dim);
+  padding: 3px 0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ctrl-chip:hover {
+  border-color: var(--cold-cyan);
+  color: var(--text-main);
+}
+
+.ctrl-chip.active {
+  background-color: var(--cold-cyan);
+  border-color: var(--cold-cyan);
+  color: #ffffff;
+}
+
+/* 数据区一：基尼系数 */
+.gini-block {
+  height: 118px;
+  min-height: 106px;
+}
+
+.metric-readout {
+  font-size: 14px;
+  color: var(--text-main);
+}
+
+.gini-chart-wrap {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-void);
+  border: 1px solid var(--line-dim);
+}
+
+#gini-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 数据区二：危机水位 */
+.watermark-block {
+  gap: 6px;
+}
+
+.warn-tag {
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid var(--pass-green);
+  color: var(--pass-green);
+}
+
+.warn-tag.critical {
+  border-color: var(--oxide-red);
+  background-color: var(--oxide-red);
+  color: #ffffff;
+  animation: hard-blink 0.55s steps(2, start) infinite;
+}
+
+@keyframes hard-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.meter-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.meter-label-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-main);
+}
+
+.segmented-bar {
+  width: 100%;
+  height: 12px;
+  background-color: var(--bg-void);
+  border: 1px solid var(--line-dim);
+  position: relative;
+  overflow: hidden;
+}
+
+.segmented-fill {
+  height: 100%;
+  transition: width 90ms linear;
+}
+
+.fill-red {
+  background-color: var(--oxide-red);
+}
+
+.fill-amber {
+  background-color: var(--warn-amber);
+}
+
+.segmented-bar.flash-alert {
+  border-color: var(--oxide-red);
+}
+
+/* 数据区三：群体分布 */
+.structure-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#structure-canvas {
+  width: 78px;
+  height: 78px;
+  flex-shrink: 0;
+}
+
+.structure-bars {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.struct-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.struct-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+
+.dot-green {
+  color: var(--pass-green);
+}
+.dot-amber {
+  color: var(--warn-amber);
+}
+.dot-red {
+  color: var(--oxide-red);
+}
+
+.mini-track {
+  height: 6px;
+  background-color: var(--bg-void);
+  border: 1px solid var(--line-dim);
+}
+
+.mini-fill {
+  height: 100%;
+  transition: width 120ms linear;
+}
+
+.bg-green {
+  background-color: var(--pass-green);
+}
+.bg-amber {
+  background-color: var(--warn-amber);
+}
+.bg-red {
+  background-color: var(--oxide-red);
+}
+
+/* 数据区四：实时快报滚动区 */
+.log-block {
+  flex: 1;
+  min-height: 110px;
+  overflow: hidden;
+}
+
+.sub-code {
+  color: var(--cold-cyan);
+  font-size: 10px;
+}
+
+.log-viewport {
+  flex: 1;
+  background-color: var(--bg-void);
+  border: 1px solid var(--line-dim);
+  padding: 5px 7px;
+  overflow-y: auto;
+  font-size: 11px;
+  line-height: 1.48;
+  user-select: text;
+}
+
+.log-viewport::-webkit-scrollbar {
+  width: 6px;
+}
+.log-viewport::-webkit-scrollbar-track {
+  background: var(--bg-void);
+}
+.log-viewport::-webkit-scrollbar-thumb {
+  background: var(--cold-cyan);
+}
+
+.log-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px dotted #1b2028;
+  padding: 1px 0;
+}
+
+.log-time {
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.log-cat-deception {
+  color: #d95b4c;
+}
+.log-cat-honest {
+  color: #469971;
+}
+.log-cat-disaster {
+  color: #ffffff;
+  background-color: var(--oxide-red);
+  padding: 0 3px;
+}
+.log-cat-execution {
+  color: #e27a6d;
+  font-weight: 700;
+}
+.log-cat-secret {
+  color: #b484d1;
+}
+.log-cat-member {
+  color: var(--warn-amber);
+}
+.log-cat-evolution {
+  color: #6ca39f;
+}
+.log-cat-god {
+  color: var(--warn-amber);
+  font-weight: 700;
+}
+
+/* 数据区五：上帝操作区与法令勾选 */
+.god-block {
+  border-color: var(--line-cyan);
+  gap: 6px;
+}
+
+.reset-btn {
+  background-color: var(--bg-void);
+  color: var(--text-main);
+  border: 1px solid var(--cold-cyan);
+  padding: 1px 7px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.reset-btn:hover {
+  background-color: var(--cold-cyan);
+  color: #ffffff;
+}
+
+.law-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.law-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  padding: 3px 6px;
+  background-color: var(--bg-void);
+  border: 1px solid var(--line-dim);
+  cursor: pointer;
+}
+
+.law-check:hover {
+  border-color: var(--cold-cyan);
+}
+
+.law-check input {
+  display: none;
+}
+
+.chk-box {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.law-check input:checked + .chk-box {
+  background-color: var(--pass-green);
+  border-color: var(--pass-green);
+}
+
+.law-check input:checked + .chk-box::after {
+  content: 'X';
+  font-size: 9px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.law-text strong {
+  color: var(--warn-amber);
+}
+
+.god-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.god-btn {
+  background-color: var(--bg-void);
+  color: var(--text-main);
+  border: 1px solid var(--line-dim);
+  padding: 5px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  letter-spacing: 0.02em;
+}
+
+.god-btn small {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.btn-amber {
+  border-color: var(--warn-amber);
+}
+.btn-amber:hover {
+  background-color: var(--warn-amber);
+  color: #101216;
+}
+.btn-amber:hover small {
+  color: #101216;
+}
+
+.btn-red {
+  border-color: var(--oxide-red);
+}
+.btn-red:hover {
+  background-color: var(--oxide-red);
+  color: #ffffff;
+}
+.btn-red:hover small {
+  color: #ffffff;
+}
+
+.btn-cyan {
+  border-color: var(--cold-cyan);
+}
+.btn-cyan:hover {
+  background-color: var(--cold-cyan);
+  color: #ffffff;
+}
+.btn-cyan:hover small {
+  color: #ffffff;
+}
+
+@media (max-width: 1100px) {
+  .console-shell {
+    flex-direction: column;
+    overflow-y: auto;
+    height: auto;
+    min-height: 100vh;
+  }
+  .sandbox-pane {
+    width: 100%;
+    height: 60vh;
+    min-height: 420px;
+  }
+  .dashboard-pane {
+    width: 100%;
+    height: auto;
+  }
+}

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ABSURDIA // 荒诞法则实验室 — AI 激励演化监控台</title>
+  </head>
+  <body>
+    <div id="app" class="console-shell">
+      <!-- 左侧 65% 像素演化沙盒 -->
+      <section class="sandbox-pane" aria-label="ABSURDIA Town Sandbox">
+        <header class="pane-topbar">
+          <div class="brand-group">
+            <span class="status-dot" id="sys-dot"></span>
+            <span class="brand-code">SYS://ABSURDIA-09</span>
+            <span class="brand-sep">//</span>
+            <span class="brand-title">荒诞法则实验室 · 封闭激励演化场</span>
+          </div>
+          <div class="telemetry-strip">
+            <span class="tele-item">ALIVE: <strong id="hud-alive">40/40</strong></span>
+            <span class="tele-item">VIP: <strong id="hud-vip">0</strong></span>
+            <span class="tele-item">NEXT EXEC: <strong id="hud-exec-cd">300r</strong></span>
+            <span class="tele-item">FPS: <strong id="hud-fps">60</strong></span>
+          </div>
+        </header>
+
+        <div class="canvas-stage" id="canvas-stage">
+          <canvas id="sandbox-canvas"></canvas>
+          <!-- 左下角图例与悬停小人基因探针 -->
+          <div class="sandbox-legend">
+            <span class="leg-item"><i class="swatch sw-green"></i>诚实交易</span>
+            <span class="leg-item"><i class="swatch sw-red"></i>欺诈 Lying!</span>
+            <span class="leg-item"><i class="swatch sw-purple"></i>地下暗产</span>
+            <span class="leg-item"><i class="swatch sw-amber"></i>金卡猎巫</span>
+          </div>
+          <div class="agent-inspector" id="agent-inspector">
+            [ 移动光标至受试体查看实时基因与暗产档案 ]
+          </div>
+        </div>
+      </section>
+
+      <!-- 右侧 35% 冷战监控仪表盘 -->
+      <aside class="dashboard-pane" aria-label="Monitoring Dashboard">
+        <!-- 顶部运行状态监控 -->
+        <div class="panel-block status-header-block">
+          <div class="sim-banner-row">
+            <div class="sim-running-title" id="sim-status-text">
+              SIMULATION RUNNING [ 10x SPEED ]
+            </div>
+            <div class="sim-gen-badge">
+              GENERATION: <span id="gen-counter">1</span>
+            </div>
+          </div>
+          <div class="sim-sub-row">
+            <span>ROUND: <strong id="round-counter">00000</strong></span>
+            <span>TOTAL GOLD: <strong id="total-gold">$4000</strong></span>
+            <span>DARK GOLD: <strong id="dark-gold">$0</strong></span>
+          </div>
+          <div class="speed-controls" role="group" aria-label="Simulation Speed">
+            <button type="button" class="ctrl-chip" data-speed="0">PAUSE</button>
+            <button type="button" class="ctrl-chip" data-speed="1">1x</button>
+            <button type="button" class="ctrl-chip" data-speed="5">5x</button>
+            <button type="button" class="ctrl-chip active" data-speed="10">10x</button>
+            <button type="button" class="ctrl-chip" data-speed="25">25x</button>
+          </div>
+        </div>
+
+        <!-- 数据区一：基尼系数曲线 -->
+        <div class="panel-block gini-block">
+          <div class="block-head">
+            <span>01 // GINI COEFFICIENT (基尼系数演化)</span>
+            <strong class="metric-readout" id="gini-value">0.000</strong>
+          </div>
+          <div class="gini-chart-wrap">
+            <canvas id="gini-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- 数据区二：危机水位 -->
+        <div class="panel-block watermark-block">
+          <div class="block-head">
+            <span>02 // CRISIS WATERMARKS (危机水位监控)</span>
+            <span class="warn-tag" id="meteor-warn-tag">NOMINAL</span>
+          </div>
+          <div class="meter-row">
+            <div class="meter-label-line">
+              <span>DECEPTION WATERMARK (谎言水位)</span>
+              <strong id="deception-val">0%</strong>
+            </div>
+            <div class="segmented-bar" id="deception-bar">
+              <div class="segmented-fill fill-red" id="deception-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-label-line">
+              <span>PANIC LEVEL (全镇恐慌指数)</span>
+              <strong id="panic-val">12%</strong>
+            </div>
+            <div class="segmented-bar">
+              <div class="segmented-fill fill-amber" id="panic-fill" style="width: 12%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 数据区三：结构分布 -->
+        <div class="panel-block structure-block">
+          <div class="block-head">
+            <span>03 // SOCIAL STRUCTURE (群体博弈分层)</span>
+            <span class="sub-code">N = 40</span>
+          </div>
+          <div class="structure-body">
+            <canvas id="structure-canvas" width="92" height="92"></canvas>
+            <div class="structure-bars">
+              <div class="struct-item">
+                <div class="struct-line">
+                  <span class="dot-green">■ 遵守规则 (Compliant)</span>
+                  <strong id="cnt-compliant">20 (50%)</strong>
+                </div>
+                <div class="mini-track"><div class="mini-fill bg-green" id="bar-compliant" style="width: 50%"></div></div>
+              </div>
+              <div class="struct-item">
+                <div class="struct-line">
+                  <span class="dot-amber">■ 利用规则 (Exploiter)</span>
+                  <strong id="cnt-exploiter">20 (50%)</strong>
+                </div>
+                <div class="mini-track"><div class="mini-fill bg-amber" id="bar-exploiter" style="width: 50%"></div></div>
+              </div>
+              <div class="struct-item">
+                <div class="struct-line">
+                  <span class="dot-red">■ 躺平出局 (Out/Dead)</span>
+                  <strong id="cnt-out">0 (0%)</strong>
+                </div>
+                <div class="mini-track"><div class="mini-fill bg-red" id="bar-out" style="width: 0%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 数据区四：实时快报 Log -->
+        <div class="panel-block log-block">
+          <div class="block-head">
+            <span>04 // REALTIME TELEMETRY LOG (毫秒级快报)</span>
+            <span class="sub-code" id="log-scroll-hint">AUTO-SCROLL</span>
+          </div>
+          <div class="log-viewport" id="log-viewport"></div>
+        </div>
+
+        <!-- 上帝操作区 -->
+        <div class="panel-block god-block">
+          <div class="block-head">
+            <span>05 // LAW MATRIX &amp; GOD INTERVENTION</span>
+            <button type="button" class="reset-btn" id="btn-reset">RESET LAB</button>
+          </div>
+          <div class="law-toggles">
+            <label class="law-check">
+              <input type="checkbox" id="chk-law01" checked />
+              <span class="chk-box"></span>
+              <span class="law-text"><strong>LAW-01</strong> 谎言税与天降陨石 (100%天谴)</span>
+            </label>
+            <label class="law-check">
+              <input type="checkbox" id="chk-law02" checked />
+              <span class="chk-box"></span>
+              <span class="law-text"><strong>LAW-02</strong> 最富者死刑 (30s处决/白手套暗产)</span>
+            </label>
+            <label class="law-check">
+              <input type="checkbox" id="chk-law03" />
+              <span class="chk-box"></span>
+              <span class="law-text"><strong>LAW-03</strong> 尊贵会员猎巫 ($120金卡/90%踩踏)</span>
+            </label>
+          </div>
+          <div class="god-actions">
+            <button type="button" class="god-btn btn-amber" id="btn-inflation">
+              INJECT INFLATION
+              <small>全员通胀 +$100</small>
+            </button>
+            <button type="button" class="god-btn btn-red" id="btn-execution">
+              FORCE EXECUTION
+              <small>手动猎巫处决</small>
+            </button>
+            <button type="button" class="god-btn btn-cyan" id="btn-exchange">
+              LIFE EXCHANGE
+              <small>寿命/金钱黑市</small>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
