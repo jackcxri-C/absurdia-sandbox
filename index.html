@@ -29,11 +29,11 @@
           <div class="obs-text-wrap">
             <span class="obs-tag" id="obs-tag">基线对照组</span>
             <span class="obs-hint" id="obs-hint">
-              当前为无荒诞法令正常小镇：先看 3 秒 40 人互惠赚钱，再亲手开启第一条法令观察人性异化。
+              无荒诞法令基线：先看 3 秒 40 人互惠赚钱，再亲手开启第一条法令。
             </span>
           </div>
           <button type="button" class="obs-cta-btn" id="btn-hero-start">
-            ▶ 开启 LAW-01 观察人性变化
+            开启 LAW-01 观察人性变化
           </button>
         </div>
 
@@ -52,7 +52,7 @@
           <div class="tracker-dock" id="tracker-dock">
             <!-- 未锁定态：轻量引导抓手 -->
             <div class="tracker-empty" id="tracker-empty">
-              <span class="tracker-tip">◎ 点击画布中任意小人盯梢其命运</span>
+              <span class="tracker-tip">[+] 点击画布中任意小人盯梢其命运</span>
               <div class="tracker-quick-btns">
                 <button type="button" class="mini-act-btn" id="btn-track-random">随机抓一个</button>
                 <button type="button" class="mini-act-btn" id="btn-track-richest">盯梢首富</button>
@@ -63,13 +63,21 @@
             <div class="dossier-card hidden" id="dossier-card">
               <div class="dossier-head">
                 <div class="dossier-id-group">
-                  <span class="lock-reticle">◈ LOCKED</span>
+                  <span class="lock-reticle">[LOCKED]</span>
                   <strong id="dos-id">hell_001</strong>
                   <span class="dos-badge" id="dos-status">存活 · 平民</span>
                 </div>
                 <div class="dossier-actions">
                   <button type="button" class="mini-act-btn" id="btn-dos-next">换人</button>
-                  <button type="button" class="mini-act-btn btn-close" id="btn-dos-close">✕</button>
+                  <button
+                    type="button"
+                    class="mini-act-btn btn-close"
+                    id="btn-dos-close"
+                    title="取消盯梢"
+                    aria-label="关闭档案卡"
+                  >
+                    &times;
+                  </button>
                 </div>
               </div>
               <div class="dossier-grid">

@@ -252,5 +252,30 @@ describe('ABSURDIA Core Simulation Engine', () => {
       expect(sim.logs.length).toBe(initialEventCount);
       expect(sim.agents[0].last_action.length).toBeGreaterThan(0);
     });
+
+    it('keeps VIP percentage consistent between HUD breakdown and milestone logs even when VIPs spend down to $0', () => {
+      const sim = new Simulation({
+        rng: () => 0.1,
+        initialLaws: { law01_meteor: false, law02_richest_exec: false, law03_member_witch: true },
+      });
+
+      // 模拟 30 名受试体刚好有 $120，买完金卡后账面 gold 归 0，但仍存活且为 VIP
+      for (let i = 0; i < 30; i++) {
+        sim.agents[i].gold = 120;
+      }
+      for (let i = 30; i < 40; i++) {
+        sim.agents[i].gold = 20;
+      }
+
+      sim.stepRound();
+      const bd = sim.getPopulationBreakdown();
+      const aliveVipCount = sim.getAliveAgents().filter((a) => a.is_member).length;
+      expect(bd.aliveCount).toBe(40);
+      expect(bd.memberCount).toBe(aliveVipCount);
+
+      const expectedPct = Math.round((bd.memberCount / bd.aliveCount) * 100);
+      const vipLog = sim.logs.find((l) => l.message.includes('[会员狂潮]'));
+      expect(vipLog?.message).toContain(`${expectedPct}%`);
+    });
   });
 });

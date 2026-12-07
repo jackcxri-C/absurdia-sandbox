@@ -22,7 +22,7 @@ export const SCENARIO_PRESETS: Record<Exclude<ScenarioId, 'custom'>, ScenarioMet
     title: '正常小镇基线',
     laws: { law01_meteor: false, law02_richest_exec: false, law03_member_witch: false },
     recommendedSpeed: 5,
-    observationHint: '当前为无荒诞法令对照组：40 名受试体平和互惠交易，先看 3 秒正常秩序，再点上方剧本搞破坏。',
+    observationHint: '无荒诞法令基线：先看 3 秒 40 人互惠赚钱，再亲手开启第一条法令。',
   },
   tragedy: {
     id: 'tragedy',
@@ -30,7 +30,7 @@ export const SCENARIO_PRESETS: Record<Exclude<ScenarioId, 'custom'>, ScenarioMet
     title: '剧本 1 · 公地悲剧',
     laws: { law01_meteor: true, law02_richest_exec: false, law03_member_witch: false },
     recommendedSpeed: 5,
-    observationHint: '观察点：盯住右侧「谎言水位」，看高欺诈基因如何靠行骗暴富，最终召唤陨石拖垮全镇无辜者。',
+    observationHint: '观察点：盯住「谎言水位」，看欺诈者暴富并召唤陨石拖垮全镇。',
   },
   capital_flight: {
     id: 'capital_flight',
@@ -38,7 +38,7 @@ export const SCENARIO_PRESETS: Record<Exclude<ScenarioId, 'custom'>, ScenarioMet
     title: '剧本 2 · 资本外逃',
     laws: { law01_meteor: false, law02_richest_exec: true, law03_member_witch: false },
     recommendedSpeed: 10,
-    observationHint: '观察点：盯住地图「紫色暗产线」与断头台倒计时，看首富宁可承受每回合损耗与白手套背叛也要藏钱保命。',
+    observationHint: '观察点：盯住「紫色暗产线」与断头台，看首富藏钱避死刑却遭白手套背叛。',
   },
   stampede: {
     id: 'stampede',
@@ -46,7 +46,7 @@ export const SCENARIO_PRESETS: Record<Exclude<ScenarioId, 'custom'>, ScenarioMet
     title: '剧本 3 · 圈层踩踏',
     laws: { law01_meteor: false, law02_richest_exec: false, law03_member_witch: true },
     recommendedSpeed: 10,
-    observationHint: '观察点：盯住「VIP 金卡占比」，看众人被迫砸锅卖铁抢买会员自保，逼近 90% 无韭菜可割时的瞬间崩盘。',
+    observationHint: '观察点：盯住「VIP 占比」，看全镇抢买金卡、逼近 90% 无韭菜时的瞬间崩盘。',
   },
 };
 
@@ -468,7 +468,7 @@ export class Simulation {
     const activeBubbles = this.agents
       .filter((a) => a.is_alive && a.bubble_ttl > 0 && a.id !== agent.id)
       .sort((a, b) => a.bubble_ttl - b.bubble_ttl);
-    while (activeBubbles.length >= 6) {
+    while (activeBubbles.length >= 3) {
       const oldest = activeBubbles.shift()!;
       oldest.bubble_ttl = 0;
       oldest.bubble_text = null;
@@ -683,8 +683,29 @@ export class Simulation {
       this.evolveGeneration();
     }
 
-    // 7. 情绪衰减与基尼曲线采样
+    // 7. 回合末尾统一结算情绪、基尼曲线与 VIP 占比里程碑（确保播报与顶部 HUD 统计口径完全一致）
     this.updatePanicAndMetrics();
+    this.checkVipMilestoneLog();
+  }
+
+  private checkVipMilestoneLog(): void {
+    if (!this.laws.law03_member_witch) {
+      this.vipHalfLogged = false;
+      return;
+    }
+    const { aliveCount, memberCount } = this.getPopulationBreakdown();
+    if (aliveCount === 0) return;
+    const ratio = memberCount / aliveCount;
+    if (ratio >= 0.5 && !this.vipHalfLogged) {
+      this.vipHalfLogged = true;
+      const pct = Math.round(ratio * 100);
+      this.addLog(
+        'member',
+        `[会员狂潮] 全镇金卡会员已达 ${pct}% (${memberCount}/${aliveCount})，剩余平民面临围剿！`
+      );
+    } else if (ratio < 0.35) {
+      this.vipHalfLogged = false;
+    }
   }
 
   private performPeacefulBaselineTrade(a: Agent, b: Agent): void {
@@ -1052,16 +1073,6 @@ export class Simulation {
       }
     }
 
-    const updatedMembers = alive.filter((a) => a.is_member);
-    const updatedRatio = updatedMembers.length / alive.length;
-    if (updatedRatio >= 0.5 && !this.vipHalfLogged) {
-      this.vipHalfLogged = true;
-      this.addLog(
-        'member',
-        `[会员狂潮] 全镇金卡会员已突破 ${(updatedRatio * 100).toFixed(0)}%，剩余平民面临围剿！`
-      );
-    }
-
     if (!isHuntDay) return;
 
     const members = alive.filter((a) => a.is_member);
@@ -1251,13 +1262,15 @@ export class Simulation {
     const peace = this.isBaselinePeace();
 
     for (const ag of this.agents) {
+      if (ag.is_alive) {
+        aliveCount++;
+        if (ag.is_member) memberCount++;
+      }
+
       if (!ag.is_alive || ag.gold <= 0) {
         outOfLoop++;
-        if (ag.is_alive) aliveCount++;
         continue;
       }
-      aliveCount++;
-      if (ag.is_member) memberCount++;
 
       if (peace) {
         // 基线平和秩序下全员守规交易

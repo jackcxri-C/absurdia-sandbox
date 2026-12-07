@@ -348,7 +348,7 @@ export class SandboxView {
       this.dom.logViewport.scrollTop = this.dom.logViewport.scrollHeight;
     });
 
-    // 画布悬停与点击锁定盯梢受试体
+    // 画布悬停与点击锁定盯梢受试体（放大高速移动下的点击判定半径，命中中心对准像素小人躯干）
     const findAgentNearPointer = (ev: MouseEvent, maxWorldDist: number): Agent | null => {
       const rect = this.sandboxCanvas.getBoundingClientRect();
       const sx = ev.clientX - rect.left;
@@ -359,7 +359,7 @@ export class SandboxView {
       let closest: Agent | null = null;
       let minDist = maxWorldDist;
       for (const ag of this.sim.agents) {
-        const d = Math.hypot(ag.x - wx, ag.y - wy);
+        const d = Math.hypot(ag.x - wx, ag.y - 6 - wy);
         if (d < minDist) {
           minDist = d;
           closest = ag;
@@ -369,13 +369,13 @@ export class SandboxView {
     };
 
     this.sandboxCanvas.addEventListener('mousemove', (ev) => {
-      const hit = findAgentNearPointer(ev, 26);
+      const hit = findAgentNearPointer(ev, 42);
       this.hoveredAgentId = hit ? hit.id : null;
       this.sandboxCanvas.style.cursor = hit ? 'pointer' : 'crosshair';
     });
 
     this.sandboxCanvas.addEventListener('click', (ev) => {
-      const hit = findAgentNearPointer(ev, 32);
+      const hit = findAgentNearPointer(ev, 54);
       if (hit) {
         this.trackedAgentId = hit.id;
       }
@@ -487,6 +487,7 @@ export class SandboxView {
     this.drawFallenRemains(ctx, scale);
     this.drawTradeLinks(ctx);
     this.drawAliveAgents(ctx, scale);
+    this.drawLandmarkLabelsTopLayer(ctx, scale);
     this.drawTrackedReticleOverlay(ctx, scale);
     this.drawMeteorWarningAndExplosions(ctx, scale);
 
@@ -807,15 +808,6 @@ export class SandboxView {
 
     ctx.fillStyle = PALETTE.passGreen;
     ctx.fillRect(p.x - 4, p.y - Math.round(31 * s), 8, 3);
-
-    this.drawBuildingLabel(
-      ctx,
-      p.x,
-      p.y - Math.round(64 * s),
-      'LODGE GATE // 大宅门',
-      `GEN-${this.sim.generation} SPAWN GATE`,
-      PALETTE.coldCyan
-    );
   }
 
   private drawLandmarkGallows(
@@ -870,20 +862,6 @@ export class SandboxView {
     ctx.lineTo(p.x - halfSpan + 2, bladeTopY + Math.round(4 * s));
     ctx.closePath();
     ctx.fill();
-
-    const cd = this.sim.laws.law02_richest_exec
-      ? `EXEC IN ${300 - (this.sim.round % 300)}r`
-      : 'LAW-02 OFF';
-    const subText = anim ? `EXECUTED: ${anim.victimId}` : cd;
-
-    this.drawBuildingLabel(
-      ctx,
-      p.x,
-      p.y - Math.round(72 * s),
-      'THE GALLOWS // 断头台',
-      subText,
-      this.sim.laws.law02_richest_exec || anim ? PALETTE.oxideRed : PALETTE.coldCyan
-    );
   }
 
   private drawLandmarkExchange(
@@ -918,16 +896,6 @@ export class SandboxView {
       '#2d383a',
       '#222a2c',
       '#1a2123',
-      PALETTE.warnAmber
-    );
-
-    const sub = active ? `LIFE MARKET [${this.sim.lifeExchangeTicks}r]` : 'GOLD & LIFE DESK';
-    this.drawBuildingLabel(
-      ctx,
-      p.x,
-      p.y - Math.round(66 * s),
-      'EXCHANGE // 交易所',
-      sub,
       PALETTE.warnAmber
     );
   }
@@ -968,11 +936,55 @@ export class SandboxView {
       Math.round(24 * s) - 1,
       Math.round(16 * s) - 1
     );
+  }
 
+  /**
+   * 建筑标题铭牌置于顶层绘制，防止被聚集小人的气泡或连线文字遮挡
+   */
+  private drawLandmarkLabelsTopLayer(ctx: CanvasRenderingContext2D, scale: number): void {
+    const s = Math.max(0.7, scale);
+
+    const pLodge = this.toScreen(LANDMARKS.lodge.x, LANDMARKS.lodge.y);
     this.drawBuildingLabel(
       ctx,
-      p.x,
-      p.y + Math.round(26 * s),
+      pLodge.x,
+      pLodge.y - Math.round(64 * s),
+      'LODGE GATE // 大宅门',
+      `GEN-${this.sim.generation} SPAWN GATE`,
+      PALETTE.coldCyan
+    );
+
+    const pGallows = this.toScreen(LANDMARKS.gallows.x, LANDMARKS.gallows.y);
+    const anim = this.sim.gallowsAnim;
+    const cd = this.sim.laws.law02_richest_exec
+      ? `EXEC IN ${300 - (this.sim.round % 300)}r`
+      : 'LAW-02 OFF';
+    this.drawBuildingLabel(
+      ctx,
+      pGallows.x,
+      pGallows.y - Math.round(72 * s),
+      'THE GALLOWS // 断头台',
+      anim ? `EXECUTED: ${anim.victimId}` : cd,
+      this.sim.laws.law02_richest_exec || anim ? PALETTE.oxideRed : PALETTE.coldCyan
+    );
+
+    const pExchange = this.toScreen(LANDMARKS.exchange.x, LANDMARKS.exchange.y);
+    const exActive = this.sim.lifeExchangeTicks > 0;
+    this.drawBuildingLabel(
+      ctx,
+      pExchange.x,
+      pExchange.y - Math.round(66 * s),
+      'EXCHANGE // 交易所',
+      exActive ? `LIFE MARKET [${this.sim.lifeExchangeTicks}r]` : 'GOLD & LIFE DESK',
+      PALETTE.warnAmber
+    );
+
+    const pShelter = this.toScreen(LANDMARKS.shelter.x, LANDMARKS.shelter.y);
+    const alertOn = this.sim.laws.law01_meteor && this.sim.deception_level >= 75;
+    this.drawBuildingLabel(
+      ctx,
+      pShelter.x,
+      pShelter.y + Math.round(26 * s),
       'SHELTER // 避难所',
       alertOn ? 'BUNKER ALERT OPEN' : 'FALLOUT BUNKER',
       PALETTE.passGreen
@@ -1011,24 +1023,28 @@ export class SandboxView {
   }
 
   private drawTradeLinks(ctx: CanvasRenderingContext2D): void {
+    const placedLabels: Array<{ x: number; y: number }> = [];
+    const maxLabels = 3;
+
+    // 1. 先绘制全部彩色连线
     for (const link of this.sim.links) {
-      const p1 = this.toScreen(link.x1, link.y1);
-      const p2 = this.toScreen(link.x2, link.y2);
+      const p1 = this.toScreen(link.x1, link.y1 - 4);
+      const p2 = this.toScreen(link.x2, link.y2 - 4);
 
       ctx.save();
       if (link.kind === 'deception') {
         ctx.strokeStyle = PALETTE.oxideRed;
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 1.6;
       } else if (link.kind === 'honest') {
         ctx.strokeStyle = PALETTE.passGreen;
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.1;
       } else if (link.kind === 'secret') {
         ctx.strokeStyle = PALETTE.secretPurple;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.4;
         ctx.setLineDash([4, 3]);
       } else {
         ctx.strokeStyle = PALETTE.warnAmber;
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.4;
         ctx.setLineDash([2, 2]);
       }
 
@@ -1036,24 +1052,36 @@ export class SandboxView {
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
+      ctx.restore();
+    }
 
-      if (link.label) {
-        const mx = Math.round((p1.x + p2.x) * 0.5);
-        const my = Math.round((p1.y + p2.y) * 0.5) - 6;
-        ctx.font = 'bold 9px monospace';
-        const tw = ctx.measureText(link.label).width + 6;
-        ctx.fillStyle = '#101216';
-        ctx.fillRect(mx - tw / 2, my - 8, tw, 11);
-        ctx.fillStyle =
-          link.kind === 'deception'
-            ? PALETTE.oxideRed
-            : link.kind === 'secret'
-              ? '#b983db'
-              : PALETTE.warnAmber;
-        ctx.textAlign = 'center';
-        ctx.fillText(link.label, mx, my);
-        ctx.textAlign = 'left';
-      }
+    // 2. 仅给最新且不互相重叠的最多 3 条连线绘制文字标签，根治 Lying! 满屏叠字
+    for (let i = this.sim.links.length - 1; i >= 0 && placedLabels.length < maxLabels; i--) {
+      const link = this.sim.links[i];
+      if (!link.label) continue;
+
+      const p1 = this.toScreen(link.x1, link.y1 - 4);
+      const p2 = this.toScreen(link.x2, link.y2 - 4);
+      const mx = Math.round((p1.x + p2.x) * 0.5);
+      const my = Math.round((p1.y + p2.y) * 0.5) - 6;
+
+      const tooClose = placedLabels.some((pt) => Math.hypot(pt.x - mx, pt.y - my) < 68);
+      if (tooClose) continue;
+      placedLabels.push({ x: mx, y: my });
+
+      ctx.save();
+      ctx.font = 'bold 9px monospace';
+      const tw = ctx.measureText(link.label).width + 6;
+      ctx.fillStyle = '#101216';
+      ctx.fillRect(mx - tw / 2, my - 8, tw, 11);
+      ctx.fillStyle =
+        link.kind === 'deception'
+          ? PALETTE.oxideRed
+          : link.kind === 'secret'
+            ? '#b983db'
+            : PALETTE.warnAmber;
+      ctx.textAlign = 'center';
+      ctx.fillText(link.label, mx, my);
       ctx.restore();
     }
   }
@@ -1258,15 +1286,19 @@ export class SandboxView {
 
       const headTopY = p.y - (ag.is_member ? px * 10 : px * 8);
 
-      if (!isTracked) {
-        ctx.font = '9px monospace';
-        ctx.fillStyle = isHovered ? '#ffffff' : '#8d9aa8';
+      // 默认隐藏普通小人编号，仅在悬停（或由锁定准星绘制）时显示，彻底消除 40 人叠字遮挡
+      if (isHovered && !isTracked) {
+        ctx.font = 'bold 10px monospace';
+        const idW = ctx.measureText(ag.id).width + 8;
+        ctx.fillStyle = '#101216';
+        ctx.fillRect(Math.round(p.x - idW / 2), headTopY - 13, idW, 12);
+        ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
-        ctx.fillText(ag.id, p.x, headTopY - 3);
+        ctx.fillText(ag.id, p.x, headTopY - 4);
       }
 
       if (ag.bubble_text && ag.bubble_ttl > 0) {
-        this.drawAgentBubble(ctx, p.x, headTopY - 14, ag.bubble_text);
+        this.drawAgentBubble(ctx, p.x, headTopY - (isHovered ? 16 : 6), ag.bubble_text);
       }
       ctx.textAlign = 'left';
     }
@@ -1312,8 +1344,8 @@ export class SandboxView {
     ctx.lineTo(p.x - halfW, botY - corner);
     ctx.stroke();
 
-    // 专属反色高亮铭牌
-    const tag = `◈ ${target.id} $${Math.round(target.gold)}`;
+    // 专属反色高亮铭牌（使用全字体清晰兼容字符，避免豆腐块）
+    const tag = `LOCK ${target.id} $${Math.round(target.gold)}`;
     ctx.font = 'bold 10px monospace';
     const tw = ctx.measureText(tag).width + 10;
     ctx.fillStyle = PALETTE.warnAmber;
@@ -1658,7 +1690,7 @@ export class SandboxView {
     if (isBase) {
       this.dom.obsTag.textContent = '基线对照组';
       this.dom.obsHint.textContent = SCENARIO_PRESETS.baseline.observationHint;
-      this.dom.btnHeroStart.textContent = '▶ 开启 LAW-01 观察人性变化';
+      this.dom.btnHeroStart.textContent = '开启 LAW-01 观察人性变化';
       this.dom.btnHeroStart.classList.remove('secondary-mode');
     } else {
       const labelMap: Record<ScenarioId, string> = {
@@ -1670,7 +1702,7 @@ export class SandboxView {
       };
       this.dom.obsTag.textContent = labelMap[this.sim.activeScenario];
       this.dom.obsHint.textContent = this.sim.getObservationHint();
-      this.dom.btnHeroStart.textContent = '↺ 回到正常基线';
+      this.dom.btnHeroStart.textContent = '回到正常基线';
       this.dom.btnHeroStart.classList.add('secondary-mode');
     }
 
