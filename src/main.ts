@@ -2,12 +2,9 @@ import './style.css';
 import { Simulation } from './simulation';
 import { SandboxView } from './view';
 
+// 默认以「无荒诞法令正常小镇」基线开局，让用户先看清正常互惠秩序，再亲手开启实验剧本
 const sim = new Simulation({
-  initialLaws: {
-    law01_meteor: true,
-    law02_richest_exec: true,
-    law03_member_witch: false,
-  },
+  initialScenario: 'baseline',
 });
 
 const view = new SandboxView(sim);

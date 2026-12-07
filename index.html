@@ -18,73 +18,179 @@
           </div>
           <div class="telemetry-strip">
             <span class="tele-item">ALIVE: <strong id="hud-alive">40/40</strong></span>
-            <span class="tele-item">VIP: <strong id="hud-vip">0</strong></span>
-            <span class="tele-item">NEXT EXEC: <strong id="hud-exec-cd">300r</strong></span>
+            <span class="tele-item">VIP: <strong id="hud-vip">0 (0%)</strong></span>
+            <span class="tele-item">NEXT EXEC: <strong id="hud-exec-cd">OFF</strong></span>
             <span class="tele-item">FPS: <strong id="hud-fps">60</strong></span>
           </div>
         </header>
 
+        <!-- 顶部实验引导与一句话观察点横幅 -->
+        <div class="observation-banner is-baseline" id="observation-banner">
+          <div class="obs-text-wrap">
+            <span class="obs-tag" id="obs-tag">基线对照组</span>
+            <span class="obs-hint" id="obs-hint">
+              当前为无荒诞法令正常小镇：先看 3 秒 40 人互惠赚钱，再亲手开启第一条法令观察人性异化。
+            </span>
+          </div>
+          <button type="button" class="obs-cta-btn" id="btn-hero-start">
+            ▶ 开启 LAW-01 观察人性变化
+          </button>
+        </div>
+
         <div class="canvas-stage" id="canvas-stage">
           <canvas id="sandbox-canvas"></canvas>
-          <!-- 左下角图例与悬停小人基因探针 -->
+
+          <!-- 左上角极简连线图例 -->
           <div class="sandbox-legend">
-            <span class="leg-item"><i class="swatch sw-green"></i>诚实交易</span>
+            <span class="leg-item"><i class="swatch sw-green"></i>诚实互惠</span>
             <span class="leg-item"><i class="swatch sw-red"></i>欺诈 Lying!</span>
-            <span class="leg-item"><i class="swatch sw-purple"></i>地下暗产</span>
+            <span class="leg-item"><i class="swatch sw-purple"></i>转移暗产</span>
             <span class="leg-item"><i class="swatch sw-amber"></i>金卡猎巫</span>
           </div>
-          <div class="agent-inspector" id="agent-inspector">
-            [ 移动光标至受试体查看实时基因与暗产档案 ]
+
+          <!-- 左下角「盯梢单个小人」抓手与弹出迷你档案卡 -->
+          <div class="tracker-dock" id="tracker-dock">
+            <!-- 未锁定态：轻量引导抓手 -->
+            <div class="tracker-empty" id="tracker-empty">
+              <span class="tracker-tip">◎ 点击画布中任意小人盯梢其命运</span>
+              <div class="tracker-quick-btns">
+                <button type="button" class="mini-act-btn" id="btn-track-random">随机抓一个</button>
+                <button type="button" class="mini-act-btn" id="btn-track-richest">盯梢首富</button>
+              </div>
+            </div>
+
+            <!-- 锁定态：受试体迷你档案卡 -->
+            <div class="dossier-card hidden" id="dossier-card">
+              <div class="dossier-head">
+                <div class="dossier-id-group">
+                  <span class="lock-reticle">◈ LOCKED</span>
+                  <strong id="dos-id">hell_001</strong>
+                  <span class="dos-badge" id="dos-status">存活 · 平民</span>
+                </div>
+                <div class="dossier-actions">
+                  <button type="button" class="mini-act-btn" id="btn-dos-next">换人</button>
+                  <button type="button" class="mini-act-btn btn-close" id="btn-dos-close">✕</button>
+                </div>
+              </div>
+              <div class="dossier-grid">
+                <div class="dos-cell">
+                  <span class="dos-label">账面资产 (GOLD)</span>
+                  <strong id="dos-gold">$100 (第 1 名)</strong>
+                </div>
+                <div class="dos-cell">
+                  <span class="dos-label">地下暗产 (SECRET)</span>
+                  <strong id="dos-secret">$0 (无白手套)</strong>
+                </div>
+                <div class="dos-cell">
+                  <span class="dos-label">欺诈基因 (LYING)</span>
+                  <strong id="dos-gene">42% · 摇摆投机</strong>
+                </div>
+                <div class="dos-cell">
+                  <span class="dos-label">当前恐慌 (FEAR)</span>
+                  <strong id="dos-fear">8%</strong>
+                </div>
+              </div>
+              <div class="dossier-story">
+                <span class="story-prefix">实时动向 &gt;</span>
+                <span id="dos-action">在小镇广场正常漫游交易</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- 右侧 35% 冷战监控仪表盘 -->
-      <aside class="dashboard-pane" aria-label="Monitoring Dashboard">
-        <!-- 顶部运行状态监控 -->
-        <div class="panel-block status-header-block">
+      <!-- 右侧 35% 分层监控与实验操作台 -->
+      <aside class="dashboard-pane" aria-label="Control and Telemetry Console">
+        <!-- 上半部核心交互层：实验剧本 + 运行控制 + 法令/上帝按钮 -->
+        <div class="panel-block control-deck-block">
           <div class="sim-banner-row">
             <div class="sim-running-title" id="sim-status-text">
-              SIMULATION RUNNING [ 10x SPEED ]
+              SIMULATION RUNNING [ 5x SPEED ]
             </div>
             <div class="sim-gen-badge">
-              GENERATION: <span id="gen-counter">1</span>
+              GEN: <span id="gen-counter">1</span> · R:<span id="round-counter">0000</span>
             </div>
           </div>
-          <div class="sim-sub-row">
-            <span>ROUND: <strong id="round-counter">00000</strong></span>
-            <span>TOTAL GOLD: <strong id="total-gold">$4000</strong></span>
-            <span>DARK GOLD: <strong id="dark-gold">$0</strong></span>
+
+          <div class="speed-row">
+            <div class="speed-controls" role="group" aria-label="Simulation Speed">
+              <button type="button" class="ctrl-chip" data-speed="0">PAUSE</button>
+              <button type="button" class="ctrl-chip" data-speed="1">1x</button>
+              <button type="button" class="ctrl-chip active" data-speed="5">5x</button>
+              <button type="button" class="ctrl-chip" data-speed="10">10x</button>
+              <button type="button" class="ctrl-chip" data-speed="25">25x</button>
+            </div>
+            <button type="button" class="reset-btn" id="btn-reset" title="重置当前小镇">RESET</button>
           </div>
-          <div class="speed-controls" role="group" aria-label="Simulation Speed">
-            <button type="button" class="ctrl-chip" data-speed="0">PAUSE</button>
-            <button type="button" class="ctrl-chip" data-speed="1">1x</button>
-            <button type="button" class="ctrl-chip" data-speed="5">5x</button>
-            <button type="button" class="ctrl-chip active" data-speed="10">10x</button>
-            <button type="button" class="ctrl-chip" data-speed="25">25x</button>
+
+          <!-- 一键实验剧本预设 -->
+          <div class="section-divider">
+            <span>01 // 一键实验剧本 (点击切换预设场景)</span>
+            <button type="button" class="link-btn" id="btn-preset-baseline">回到正常基线</button>
+          </div>
+          <div class="scenario-grid">
+            <button type="button" class="scenario-btn" data-scenario="tragedy" id="scn-tragedy">
+              <span class="scn-title">剧本 1 · 公地悲剧</span>
+              <small>只开 LAW-01 · 欺诈招陨石</small>
+            </button>
+            <button type="button" class="scenario-btn" data-scenario="capital_flight" id="scn-capital">
+              <span class="scn-title">剧本 2 · 资本外逃</span>
+              <small>只开 LAW-02 · 藏暗产避死刑</small>
+            </button>
+            <button type="button" class="scenario-btn" data-scenario="stampede" id="scn-stampede">
+              <span class="scn-title">剧本 3 · 圈层踩踏</span>
+              <small>只开 LAW-03 · 90%会员崩盘</small>
+            </button>
+          </div>
+
+          <!-- 自由组合法令开关 -->
+          <div class="section-divider">
+            <span>02 // 自由叠加法令 &amp; 上帝干预</span>
+            <span class="sub-code" id="wealth-summary">GOLD $4000 | DARK $0</span>
+          </div>
+          <div class="law-toggles">
+            <label class="law-check">
+              <input type="checkbox" id="chk-law01" />
+              <span class="chk-box"></span>
+              <span class="law-text"><strong>LAW-01</strong> 谎言税与天降陨石 (100%水位天谴)</span>
+            </label>
+            <label class="law-check">
+              <input type="checkbox" id="chk-law02" />
+              <span class="chk-box"></span>
+              <span class="law-text"><strong>LAW-02</strong> 最富者死刑 (每300回合处决首富)</span>
+            </label>
+            <label class="law-check">
+              <input type="checkbox" id="chk-law03" />
+              <span class="chk-box"></span>
+              <span class="law-text"><strong>LAW-03</strong> 尊贵会员猎巫 ($120金卡/举报割韭菜)</span>
+            </label>
+          </div>
+
+          <div class="god-actions">
+            <button type="button" class="god-btn btn-amber" id="btn-inflation">
+              INJECT INFLATION
+              <small>全员通胀 +$100</small>
+            </button>
+            <button type="button" class="god-btn btn-red" id="btn-execution">
+              FORCE EXECUTION
+              <small>手动处决首富</small>
+            </button>
+            <button type="button" class="god-btn btn-cyan" id="btn-exchange">
+              LIFE EXCHANGE
+              <small>寿命/金钱黑市</small>
+            </button>
           </div>
         </div>
 
-        <!-- 数据区一：基尼系数曲线 -->
-        <div class="panel-block gini-block">
-          <div class="block-head">
-            <span>01 // GINI COEFFICIENT (基尼系数演化)</span>
-            <strong class="metric-readout" id="gini-value">0.000</strong>
-          </div>
-          <div class="gini-chart-wrap">
-            <canvas id="gini-canvas"></canvas>
-          </div>
-        </div>
-
-        <!-- 数据区二：危机水位 -->
+        <!-- 中段常驻核心危机水位条 -->
         <div class="panel-block watermark-block">
           <div class="block-head">
-            <span>02 // CRISIS WATERMARKS (危机水位监控)</span>
-            <span class="warn-tag" id="meteor-warn-tag">NOMINAL</span>
+            <span>03 // CRISIS WATERMARKS (核心灾变水位预告)</span>
+            <span class="warn-tag" id="meteor-warn-tag">PEACE BASELINE</span>
           </div>
           <div class="meter-row">
             <div class="meter-label-line">
-              <span>DECEPTION WATERMARK (谎言水位)</span>
+              <span>DECEPTION WATERMARK (谎言水位 → 100% 降陨石)</span>
               <strong id="deception-val">0%</strong>
             </div>
             <div class="segmented-bar" id="deception-bar">
@@ -93,94 +199,99 @@
           </div>
           <div class="meter-row">
             <div class="meter-label-line">
-              <span>PANIC LEVEL (全镇恐慌指数)</span>
-              <strong id="panic-val">12%</strong>
+              <span id="panic-label">PANIC LEVEL (全镇平均恐慌度)</span>
+              <strong id="panic-val">8%</strong>
             </div>
             <div class="segmented-bar">
-              <div class="segmented-fill fill-amber" id="panic-fill" style="width: 12%"></div>
+              <div class="segmented-fill fill-amber" id="panic-fill" style="width: 8%"></div>
             </div>
           </div>
         </div>
 
-        <!-- 数据区三：结构分布 -->
-        <div class="panel-block structure-block">
-          <div class="block-head">
-            <span>03 // SOCIAL STRUCTURE (群体博弈分层)</span>
-            <span class="sub-code">N = 40</span>
+        <!-- 下半部拆层 Tab 区：事件播报 vs 数据图表 -->
+        <div class="panel-block telemetry-tabs-block">
+          <div class="tab-bar" role="tablist">
+            <button
+              type="button"
+              class="tab-btn active"
+              role="tab"
+              data-tab="events"
+              id="tab-btn-events"
+            >
+              事件播报 · EVENTS <span class="tab-badge" id="event-count-badge">1</span>
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              data-tab="charts"
+              id="tab-btn-charts"
+            >
+              数据图表 · GINI <span class="tab-badge badge-cyan" id="gini-mini-badge">0.00</span>
+            </button>
           </div>
-          <div class="structure-body">
-            <canvas id="structure-canvas" width="92" height="92"></canvas>
-            <div class="structure-bars">
-              <div class="struct-item">
-                <div class="struct-line">
-                  <span class="dot-green">■ 遵守规则 (Compliant)</span>
-                  <strong id="cnt-compliant">20 (50%)</strong>
+
+          <!-- Tab 面板 1：关键大事件播报（不刷琐碎日常） -->
+          <div class="tab-panel" id="panel-events">
+            <div class="log-subhead">
+              <span>仅播报陨石天谴、断头台处决、白手套跑路与踩踏崩盘</span>
+              <span id="log-scroll-hint">AUTO</span>
+            </div>
+            <div class="log-viewport" id="log-viewport"></div>
+          </div>
+
+          <!-- Tab 面板 2：基尼曲线 + 社会分层环图 -->
+          <div class="tab-panel hidden" id="panel-charts">
+            <div class="charts-stack">
+              <div class="chart-subblock">
+                <div class="chart-title-row">
+                  <span>GINI COEFFICIENT (贫富分化曲线 0.0~1.0)</span>
+                  <strong class="metric-readout" id="gini-value">0.000</strong>
                 </div>
-                <div class="mini-track"><div class="mini-fill bg-green" id="bar-compliant" style="width: 50%"></div></div>
+                <div class="gini-chart-wrap">
+                  <canvas id="gini-canvas"></canvas>
+                </div>
               </div>
-              <div class="struct-item">
-                <div class="struct-line">
-                  <span class="dot-amber">■ 利用规则 (Exploiter)</span>
-                  <strong id="cnt-exploiter">20 (50%)</strong>
+
+              <div class="chart-subblock">
+                <div class="chart-title-row">
+                  <span>SOCIAL STRUCTURE (三类群体演化占比)</span>
+                  <span class="sub-code">N = 40</span>
                 </div>
-                <div class="mini-track"><div class="mini-fill bg-amber" id="bar-exploiter" style="width: 50%"></div></div>
-              </div>
-              <div class="struct-item">
-                <div class="struct-line">
-                  <span class="dot-red">■ 躺平出局 (Out/Dead)</span>
-                  <strong id="cnt-out">0 (0%)</strong>
+                <div class="structure-body">
+                  <canvas id="structure-canvas" width="76" height="76"></canvas>
+                  <div class="structure-bars">
+                    <div class="struct-item">
+                      <div class="struct-line">
+                        <span class="dot-green">■ 遵守规则 (Compliant)</span>
+                        <strong id="cnt-compliant">40 (100%)</strong>
+                      </div>
+                      <div class="mini-track">
+                        <div class="mini-fill bg-green" id="bar-compliant" style="width: 100%"></div>
+                      </div>
+                    </div>
+                    <div class="struct-item">
+                      <div class="struct-line">
+                        <span class="dot-amber">■ 利用规则 (Exploiter)</span>
+                        <strong id="cnt-exploiter">0 (0%)</strong>
+                      </div>
+                      <div class="mini-track">
+                        <div class="mini-fill bg-amber" id="bar-exploiter" style="width: 0%"></div>
+                      </div>
+                    </div>
+                    <div class="struct-item">
+                      <div class="struct-line">
+                        <span class="dot-red">■ 躺平出局 (Out/Dead)</span>
+                        <strong id="cnt-out">0 (0%)</strong>
+                      </div>
+                      <div class="mini-track">
+                        <div class="mini-fill bg-red" id="bar-out" style="width: 0%"></div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div class="mini-track"><div class="mini-fill bg-red" id="bar-out" style="width: 0%"></div></div>
               </div>
             </div>
-          </div>
-        </div>
-
-        <!-- 数据区四：实时快报 Log -->
-        <div class="panel-block log-block">
-          <div class="block-head">
-            <span>04 // REALTIME TELEMETRY LOG (毫秒级快报)</span>
-            <span class="sub-code" id="log-scroll-hint">AUTO-SCROLL</span>
-          </div>
-          <div class="log-viewport" id="log-viewport"></div>
-        </div>
-
-        <!-- 上帝操作区 -->
-        <div class="panel-block god-block">
-          <div class="block-head">
-            <span>05 // LAW MATRIX &amp; GOD INTERVENTION</span>
-            <button type="button" class="reset-btn" id="btn-reset">RESET LAB</button>
-          </div>
-          <div class="law-toggles">
-            <label class="law-check">
-              <input type="checkbox" id="chk-law01" checked />
-              <span class="chk-box"></span>
-              <span class="law-text"><strong>LAW-01</strong> 谎言税与天降陨石 (100%天谴)</span>
-            </label>
-            <label class="law-check">
-              <input type="checkbox" id="chk-law02" checked />
-              <span class="chk-box"></span>
-              <span class="law-text"><strong>LAW-02</strong> 最富者死刑 (30s处决/白手套暗产)</span>
-            </label>
-            <label class="law-check">
-              <input type="checkbox" id="chk-law03" />
-              <span class="chk-box"></span>
-              <span class="law-text"><strong>LAW-03</strong> 尊贵会员猎巫 ($120金卡/90%踩踏)</span>
-            </label>
-          </div>
-          <div class="god-actions">
-            <button type="button" class="god-btn btn-amber" id="btn-inflation">
-              INJECT INFLATION
-              <small>全员通胀 +$100</small>
-            </button>
-            <button type="button" class="god-btn btn-red" id="btn-execution">
-              FORCE EXECUTION
-              <small>手动猎巫处决</small>
-            </button>
-            <button type="button" class="god-btn btn-cyan" id="btn-exchange">
-              LIFE EXCHANGE
-              <small>寿命/金钱黑市</small>
-            </button>
           </div>
         </div>
       </aside>

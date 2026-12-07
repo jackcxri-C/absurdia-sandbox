@@ -227,5 +227,30 @@ describe('ABSURDIA Core Simulation Engine', () => {
       const avgFrameMs = (performance.now() - t0) / 600;
       expect(avgFrameMs).toBeLessThan(2); // 远低于 16.67ms (60fps 预算)
     });
+
+    it('starts cleanly in peaceful baseline and filters routine trade noise from major event logs', () => {
+      const sim = new Simulation({ rng: createSeededRng(123), initialScenario: 'baseline' });
+      expect(sim.isBaselinePeace()).toBe(true);
+      expect(sim.logs).toHaveLength(1);
+
+      // 基线运行 30 回合：全员互惠增收，不产生琐碎刷屏日志
+      for (let r = 0; r < 30; r++) {
+        sim.stepRound();
+      }
+      expect(sim.logs).toHaveLength(1);
+      expect(sim.deception_level).toBe(0);
+
+      // 一键切入剧本 1 · 公地悲剧
+      sim.applyScenario('tragedy');
+      expect(sim.laws.law01_meteor).toBe(true);
+      expect(sim.laws.law02_richest_exec).toBe(false);
+      expect(sim.laws.law03_member_witch).toBe(false);
+
+      const initialEventCount = sim.logs.length;
+      sim.performTrade(sim.agents[0], sim.agents[1]);
+      // 日常单次交易不刷屏大事件播报，但个体 last_action 实时记录
+      expect(sim.logs.length).toBe(initialEventCount);
+      expect(sim.agents[0].last_action.length).toBeGreaterThan(0);
+    });
   });
 });

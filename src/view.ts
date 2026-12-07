@@ -5,6 +5,8 @@ import {
   LANDMARKS,
   Landmark,
   LawState,
+  SCENARIO_PRESETS,
+  ScenarioId,
   Simulation,
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -55,31 +57,47 @@ export class SandboxView {
   private giniCssW = 300;
   private giniCssH = 80;
   private hoveredAgentId: string | null = null;
+  private trackedAgentId: string | null = null;
+  private activeTab: 'events' | 'charts' = 'events';
   private lastRenderedLogId = 0;
+  private totalMajorEvents = 0;
   private isLogHovered = false;
   private frameCounter = 0;
   private fpsTimer = 0;
   private currentFps = 60;
   private animClock = 0;
 
-  // 缓存高频 DOM 引用
   private dom: {
     sysDot: HTMLElement;
     hudAlive: HTMLElement;
     hudVip: HTMLElement;
     hudExecCd: HTMLElement;
     hudFps: HTMLElement;
-    inspector: HTMLElement;
+    obsBanner: HTMLElement;
+    obsTag: HTMLElement;
+    obsHint: HTMLElement;
+    btnHeroStart: HTMLButtonElement;
+    trackerEmpty: HTMLElement;
+    dossierCard: HTMLElement;
+    dosId: HTMLElement;
+    dosStatus: HTMLElement;
+    dosGold: HTMLElement;
+    dosSecret: HTMLElement;
+    dosGene: HTMLElement;
+    dosFear: HTMLElement;
+    dosAction: HTMLElement;
     simStatusText: HTMLElement;
     genCounter: HTMLElement;
     roundCounter: HTMLElement;
-    totalGold: HTMLElement;
-    darkGold: HTMLElement;
+    wealthSummary: HTMLElement;
     giniValue: HTMLElement;
+    giniMiniBadge: HTMLElement;
+    eventCountBadge: HTMLElement;
     meteorWarnTag: HTMLElement;
     deceptionVal: HTMLElement;
     deceptionFill: HTMLElement;
     deceptionBar: HTMLElement;
+    panicLabel: HTMLElement;
     panicVal: HTMLElement;
     panicFill: HTMLElement;
     cntCompliant: HTMLElement;
@@ -90,10 +108,15 @@ export class SandboxView {
     barOut: HTMLElement;
     logViewport: HTMLElement;
     logScrollHint: HTMLElement;
+    panelEvents: HTMLElement;
+    panelCharts: HTMLElement;
+    tabBtnEvents: HTMLButtonElement;
+    tabBtnCharts: HTMLButtonElement;
     chkLaw01: HTMLInputElement;
     chkLaw02: HTMLInputElement;
     chkLaw03: HTMLInputElement;
     speedBtns: NodeListOf<HTMLButtonElement>;
+    scenarioBtns: NodeListOf<HTMLButtonElement>;
   };
 
   constructor(sim: Simulation) {
@@ -119,17 +142,31 @@ export class SandboxView {
       hudVip: document.getElementById('hud-vip')!,
       hudExecCd: document.getElementById('hud-exec-cd')!,
       hudFps: document.getElementById('hud-fps')!,
-      inspector: document.getElementById('agent-inspector')!,
+      obsBanner: document.getElementById('observation-banner')!,
+      obsTag: document.getElementById('obs-tag')!,
+      obsHint: document.getElementById('obs-hint')!,
+      btnHeroStart: document.getElementById('btn-hero-start') as HTMLButtonElement,
+      trackerEmpty: document.getElementById('tracker-empty')!,
+      dossierCard: document.getElementById('dossier-card')!,
+      dosId: document.getElementById('dos-id')!,
+      dosStatus: document.getElementById('dos-status')!,
+      dosGold: document.getElementById('dos-gold')!,
+      dosSecret: document.getElementById('dos-secret')!,
+      dosGene: document.getElementById('dos-gene')!,
+      dosFear: document.getElementById('dos-fear')!,
+      dosAction: document.getElementById('dos-action')!,
       simStatusText: document.getElementById('sim-status-text')!,
       genCounter: document.getElementById('gen-counter')!,
       roundCounter: document.getElementById('round-counter')!,
-      totalGold: document.getElementById('total-gold')!,
-      darkGold: document.getElementById('dark-gold')!,
+      wealthSummary: document.getElementById('wealth-summary')!,
       giniValue: document.getElementById('gini-value')!,
+      giniMiniBadge: document.getElementById('gini-mini-badge')!,
+      eventCountBadge: document.getElementById('event-count-badge')!,
       meteorWarnTag: document.getElementById('meteor-warn-tag')!,
       deceptionVal: document.getElementById('deception-val')!,
       deceptionFill: document.getElementById('deception-fill')!,
       deceptionBar: document.getElementById('deception-bar')!,
+      panicLabel: document.getElementById('panic-label')!,
       panicVal: document.getElementById('panic-val')!,
       panicFill: document.getElementById('panic-fill')!,
       cntCompliant: document.getElementById('cnt-compliant')!,
@@ -140,12 +177,18 @@ export class SandboxView {
       barOut: document.getElementById('bar-out')!,
       logViewport: document.getElementById('log-viewport')!,
       logScrollHint: document.getElementById('log-scroll-hint')!,
+      panelEvents: document.getElementById('panel-events')!,
+      panelCharts: document.getElementById('panel-charts')!,
+      tabBtnEvents: document.getElementById('tab-btn-events') as HTMLButtonElement,
+      tabBtnCharts: document.getElementById('tab-btn-charts') as HTMLButtonElement,
       chkLaw01: document.getElementById('chk-law01') as HTMLInputElement,
       chkLaw02: document.getElementById('chk-law02') as HTMLInputElement,
       chkLaw03: document.getElementById('chk-law03') as HTMLInputElement,
       speedBtns: document.querySelectorAll<HTMLButtonElement>('.ctrl-chip'),
+      scenarioBtns: document.querySelectorAll<HTMLButtonElement>('.scenario-btn'),
     };
 
+    this.syncControlsWithSim();
     this.bindEvents();
     this.handleResize();
     window.addEventListener('resize', () => this.handleResize());
@@ -156,19 +199,96 @@ export class SandboxView {
     }
   }
 
+  private syncControlsWithSim(): void {
+    this.dom.chkLaw01.checked = this.sim.laws.law01_meteor;
+    this.dom.chkLaw02.checked = this.sim.laws.law02_richest_exec;
+    this.dom.chkLaw03.checked = this.sim.laws.law03_member_witch;
+
+    const targetSpd = this.sim.paused ? 0 : this.sim.speedMultiplier;
+    this.dom.speedBtns.forEach((btn) => {
+      const s = Number(btn.dataset.speed ?? '5');
+      btn.classList.toggle('active', s === targetSpd);
+    });
+
+    this.dom.scenarioBtns.forEach((btn) => {
+      const sc = btn.dataset.scenario as ScenarioId;
+      btn.classList.toggle('active', sc === this.sim.activeScenario);
+    });
+  }
+
+  private clearLogDom(): void {
+    this.dom.logViewport.innerHTML = '';
+    this.lastRenderedLogId = 0;
+    this.totalMajorEvents = 0;
+  }
+
+  private switchScenario(scenarioId: Exclude<ScenarioId, 'custom'>): void {
+    this.clearLogDom();
+    this.sim.applyScenario(scenarioId);
+    this.syncControlsWithSim();
+  }
+
+  private switchTab(tab: 'events' | 'charts'): void {
+    this.activeTab = tab;
+    this.dom.tabBtnEvents.classList.toggle('active', tab === 'events');
+    this.dom.tabBtnCharts.classList.toggle('active', tab === 'charts');
+    this.dom.panelEvents.classList.toggle('hidden', tab !== 'events');
+    this.dom.panelCharts.classList.toggle('hidden', tab !== 'charts');
+    if (tab === 'charts') {
+      requestAnimationFrame(() => this.handleResize());
+    }
+  }
+
+  private pickRandomAgentToTrack(): void {
+    const alive = this.sim.getAliveAgents().filter((a) => a.id !== this.trackedAgentId);
+    const pool = alive.length > 0 ? alive : this.sim.agents;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    if (picked) {
+      this.trackedAgentId = picked.id;
+    }
+  }
+
+  private pickRichestAgentToTrack(): void {
+    const alive = [...this.sim.getAliveAgents()].sort((a, b) => b.gold - a.gold);
+    if (alive[0]) {
+      this.trackedAgentId = alive[0].id;
+    }
+  }
+
   private bindEvents(): void {
+    // 顶部基线破冰按钮：如果当前在基线，一键开启 LAW-01；如果已在实验，一键退回基线对照
+    this.dom.btnHeroStart.addEventListener('click', () => {
+      if (this.sim.isBaselinePeace()) {
+        this.sim.toggleLaw('law01_meteor', true);
+        this.syncControlsWithSim();
+      } else {
+        this.switchScenario('baseline');
+      }
+    });
+
+    document.getElementById('btn-preset-baseline')?.addEventListener('click', () => {
+      this.switchScenario('baseline');
+    });
+
+    // 3 张一键实验剧本卡片
+    this.dom.scenarioBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sc = btn.dataset.scenario as Exclude<ScenarioId, 'custom'>;
+        this.switchScenario(sc);
+      });
+    });
+
     // 速度切换按钮
     this.dom.speedBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        const spd = Number(btn.dataset.speed ?? '10');
+        const spd = Number(btn.dataset.speed ?? '5');
         if (spd === 0) {
           this.sim.paused = true;
         } else {
           this.sim.paused = false;
           this.sim.speedMultiplier = spd;
         }
-        this.dom.speedBtns.forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
+        this.syncControlsWithSim();
       });
     });
 
@@ -176,6 +296,7 @@ export class SandboxView {
     const bindLawToggle = (el: HTMLInputElement, key: keyof LawState) => {
       el.addEventListener('change', () => {
         this.sim.toggleLaw(key, el.checked);
+        this.syncControlsWithSim();
       });
     };
     bindLawToggle(this.dom.chkLaw01, 'law01_meteor');
@@ -193,24 +314,42 @@ export class SandboxView {
       this.sim.activateLifeExchange();
     });
     document.getElementById('btn-reset')?.addEventListener('click', () => {
+      this.clearLogDom();
       this.sim.reset();
-      this.dom.logViewport.innerHTML = '';
-      this.lastRenderedLogId = 0;
+      this.syncControlsWithSim();
     });
 
-    // 日志悬停暂停自动向上滚屏
+    // Tab 切换
+    this.dom.tabBtnEvents.addEventListener('click', () => this.switchTab('events'));
+    this.dom.tabBtnCharts.addEventListener('click', () => this.switchTab('charts'));
+
+    // 个体盯梢快捷抓手
+    document.getElementById('btn-track-random')?.addEventListener('click', () => {
+      this.pickRandomAgentToTrack();
+    });
+    document.getElementById('btn-track-richest')?.addEventListener('click', () => {
+      this.pickRichestAgentToTrack();
+    });
+    document.getElementById('btn-dos-next')?.addEventListener('click', () => {
+      this.pickRandomAgentToTrack();
+    });
+    document.getElementById('btn-dos-close')?.addEventListener('click', () => {
+      this.trackedAgentId = null;
+    });
+
+    // 日志悬停暂停自动滚屏
     this.dom.logViewport.addEventListener('mouseenter', () => {
       this.isLogHovered = true;
-      this.dom.logScrollHint.textContent = 'HOLD-VIEW';
+      this.dom.logScrollHint.textContent = 'HOLD';
     });
     this.dom.logViewport.addEventListener('mouseleave', () => {
       this.isLogHovered = false;
-      this.dom.logScrollHint.textContent = 'AUTO-SCROLL';
+      this.dom.logScrollHint.textContent = 'AUTO';
       this.dom.logViewport.scrollTop = this.dom.logViewport.scrollHeight;
     });
 
-    // 沙盒光标探测受试体
-    this.sandboxCanvas.addEventListener('mousemove', (ev) => {
+    // 画布悬停与点击锁定盯梢受试体
+    const findAgentNearPointer = (ev: MouseEvent, maxWorldDist: number): Agent | null => {
       const rect = this.sandboxCanvas.getBoundingClientRect();
       const sx = ev.clientX - rect.left;
       const sy = ev.clientY - rect.top;
@@ -218,7 +357,7 @@ export class SandboxView {
       const wy = (sy - this.transform.offsetY) / this.transform.scale;
 
       let closest: Agent | null = null;
-      let minDist = 24;
+      let minDist = maxWorldDist;
       for (const ag of this.sim.agents) {
         const d = Math.hypot(ag.x - wx, ag.y - wy);
         if (d < minDist) {
@@ -226,7 +365,20 @@ export class SandboxView {
           closest = ag;
         }
       }
-      this.hoveredAgentId = closest ? closest.id : null;
+      return closest;
+    };
+
+    this.sandboxCanvas.addEventListener('mousemove', (ev) => {
+      const hit = findAgentNearPointer(ev, 26);
+      this.hoveredAgentId = hit ? hit.id : null;
+      this.sandboxCanvas.style.cursor = hit ? 'pointer' : 'crosshair';
+    });
+
+    this.sandboxCanvas.addEventListener('click', (ev) => {
+      const hit = findAgentNearPointer(ev, 32);
+      if (hit) {
+        this.trackedAgentId = hit.id;
+      }
     });
 
     this.sandboxCanvas.addEventListener('mouseleave', () => {
@@ -247,7 +399,7 @@ export class SandboxView {
     this.sandboxCtx.imageSmoothingEnabled = false;
 
     const padX = 18;
-    const padY = 26;
+    const padY = 24;
     const scale = Math.min(
       (sw - padX * 2) / WORLD_WIDTH,
       (sh - padY * 2) / WORLD_HEIGHT
@@ -260,18 +412,20 @@ export class SandboxView {
       height: sh,
     };
 
-    // 2. 基尼曲线 Canvas
+    // 2. 基尼曲线 Canvas (仅在图表 Tab 可见且尺寸 > 0 时更新)
     const giniRect = this.giniCanvas.parentElement!.getBoundingClientRect();
-    const gw = Math.max(120, Math.floor(giniRect.width));
-    const gh = Math.max(48, Math.floor(giniRect.height));
-    this.giniCssW = gw;
-    this.giniCssH = gh;
-    this.giniCanvas.width = Math.floor(gw * dpr);
-    this.giniCanvas.height = Math.floor(gh * dpr);
-    this.giniCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (giniRect.width > 20 && giniRect.height > 20) {
+      const gw = Math.floor(giniRect.width);
+      const gh = Math.floor(giniRect.height);
+      this.giniCssW = gw;
+      this.giniCssH = gh;
+      this.giniCanvas.width = Math.floor(gw * dpr);
+      this.giniCanvas.height = Math.floor(gh * dpr);
+      this.giniCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
 
     // 3. 群体分布圆环 Canvas
-    const stSize = 78;
+    const stSize = 72;
     this.structureCanvas.width = Math.floor(stSize * dpr);
     this.structureCanvas.height = Math.floor(stSize * dpr);
     this.structureCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -288,8 +442,10 @@ export class SandboxView {
     }
 
     this.renderSandbox();
-    this.renderGiniChart();
-    this.renderStructureRing();
+    if (this.activeTab === 'charts') {
+      this.renderGiniChart();
+      this.renderStructureRing();
+    }
     this.updateDashboardDom();
   }
 
@@ -317,16 +473,10 @@ export class SandboxView {
       ctx.translate(jx, jy);
     }
 
-    // 1. 工程网格与战术扇区 (A-1 ~ F-5)
     this.drawEngineeringGrid(ctx, offsetX, offsetY, scale);
-
-    // 2. 2.5D 等距菱形广场与石板通道
     this.drawIsometricPlazaAndRoads(ctx);
-
-    // 3. 陨石坑遗迹
     this.drawCraters(ctx, scale);
 
-    // 4. 古树与建筑按 Y 轴景深排序以呈现正宗 2.5D 遮挡感
     this.drawAncientTrees(ctx, scale, 'upper');
     this.drawLandmarkLodgeGate(ctx, LANDMARKS.lodge, scale);
     this.drawLandmarkGallows(ctx, LANDMARKS.gallows, scale);
@@ -334,19 +484,12 @@ export class SandboxView {
     this.drawLandmarkShelter(ctx, LANDMARKS.shelter, scale);
     this.drawAncientTrees(ctx, scale, 'lower');
 
-    // 5. 死亡废墟/墓碑
     this.drawFallenRemains(ctx, scale);
-
-    // 6. 瞬时互动连线（欺诈红 / 诚实绿 / 暗产紫 / 猎巫琥珀）
     this.drawTradeLinks(ctx);
-
-    // 7. 40 个存活受试体小人 + 悬浮 ID + 气泡弹幕
     this.drawAliveAgents(ctx, scale);
-
-    // 8. 陨石预警锁定圈 & 像素爆炸特效
+    this.drawTrackedReticleOverlay(ctx, scale);
     this.drawMeteorWarningAndExplosions(ctx, scale);
 
-    // 9. 全员通胀琥珀脉冲边框
     if (this.sim.inflationFlash > 0.05) {
       ctx.strokeStyle = PALETTE.warnAmber;
       ctx.lineWidth = 3;
@@ -365,7 +508,6 @@ export class SandboxView {
     const w = WORLD_WIDTH * scale;
     const h = WORLD_HEIGHT * scale;
 
-    // 细密像素子网格
     ctx.strokeStyle = PALETTE.gridMinor;
     ctx.lineWidth = 1;
     const subStep = 40 * scale;
@@ -382,7 +524,6 @@ export class SandboxView {
     }
     ctx.stroke();
 
-    // 6x5 战术主扇区网格 (A-1 ~ F-5)
     const cols = ['A', 'B', 'C', 'D', 'E', 'F'];
     const rows = 5;
     const cellW = w / cols.length;
@@ -402,7 +543,6 @@ export class SandboxView {
     }
     ctx.stroke();
 
-    // 扇区水印编号
     ctx.fillStyle = '#28323e';
     ctx.font = '10px monospace';
     for (let c = 0; c < cols.length; c++) {
@@ -415,7 +555,6 @@ export class SandboxView {
       }
     }
 
-    // 沙盒外围工程框线
     ctx.strokeStyle = PALETTE.coldCyan;
     ctx.strokeRect(Math.floor(ox) + 0.5, Math.floor(oy) + 0.5, Math.floor(w), Math.floor(h));
   }
@@ -427,7 +566,6 @@ export class SandboxView {
     const exchange = this.toScreen(LANDMARKS.exchange.x - 25, LANDMARKS.exchange.y + 18);
     const shelter = this.toScreen(LANDMARKS.shelter.x, LANDMARKS.shelter.y - 22);
 
-    // 连接四大建筑的像素石板路
     ctx.strokeStyle = PALETTE.roadFill;
     ctx.lineWidth = Math.max(10, Math.round(18 * this.transform.scale));
     ctx.beginPath();
@@ -439,7 +577,6 @@ export class SandboxView {
     ctx.lineTo(exchange.x, exchange.y);
     ctx.stroke();
 
-    // 道路虚线工程中轴
     ctx.save();
     ctx.strokeStyle = PALETTE.roadEdge;
     ctx.lineWidth = 1;
@@ -452,7 +589,6 @@ export class SandboxView {
     ctx.stroke();
     ctx.restore();
 
-    // 中央 2.5D 等距菱形议事广场
     const rx = Math.round(92 * this.transform.scale);
     const ry = Math.round(52 * this.transform.scale);
     ctx.fillStyle = '#151a21';
@@ -467,7 +603,6 @@ export class SandboxView {
     ctx.fill();
     ctx.stroke();
 
-    // 内圈等距地砖纹
     ctx.strokeStyle = '#222c36';
     ctx.beginPath();
     ctx.moveTo(center.x, center.y - Math.round(ry * 0.6));
@@ -490,14 +625,12 @@ export class SandboxView {
       const rx = Math.max(10, Math.round(c.radius * scale * 1.25));
       const ry = Math.max(6, Math.round(c.radius * scale * 0.72));
 
-      // 外圈焦黑像素阶梯框
       ctx.fillStyle = '#181416';
       ctx.fillRect(p.x - rx, p.y - ry, rx * 2, ry * 2);
       ctx.strokeStyle = '#472522';
       ctx.lineWidth = 1;
       ctx.strokeRect(p.x - rx + 0.5, p.y - ry + 0.5, rx * 2 - 1, ry * 2 - 1);
 
-      // 内核深坑与氧化红余烬像素点
       const irx = Math.round(rx * 0.6);
       const iry = Math.round(ry * 0.6);
       ctx.fillStyle = '#0c0d10';
@@ -526,15 +659,12 @@ export class SandboxView {
       const s = Math.max(0.65, scale * tree.scale);
       const u = Math.max(2, Math.round(4 * s));
 
-      // 2.5D 像素树影
       ctx.fillStyle = '#0b0d10';
       ctx.fillRect(p.x - u * 2, p.y + u, u * 5, u * 2);
 
-      // 像素树干
       ctx.fillStyle = '#2d2622';
       ctx.fillRect(p.x - u, p.y - u * 2, u * 2, u * 4);
 
-      // 分层青灰像素古树冠
       ctx.fillStyle = '#233836';
       ctx.fillRect(p.x - u * 4, p.y - u * 5, u * 8, u * 3);
       ctx.fillStyle = '#2f4b48';
@@ -556,7 +686,6 @@ export class SandboxView {
     rightColor: string,
     strokeColor: string
   ): void {
-    // 标准 2.5D 等距立方体绘制
     ctx.beginPath();
     ctx.moveTo(cx, cy - h - d);
     ctx.lineTo(cx + w, cy - h);
@@ -568,7 +697,6 @@ export class SandboxView {
     ctx.strokeStyle = strokeColor;
     ctx.stroke();
 
-    // 左侧面
     ctx.beginPath();
     ctx.moveTo(cx - w, cy - h);
     ctx.lineTo(cx, cy - h + d);
@@ -579,7 +707,6 @@ export class SandboxView {
     ctx.fill();
     ctx.stroke();
 
-    // 右侧面
     ctx.beginPath();
     ctx.moveTo(cx + w, cy - h);
     ctx.lineTo(cx, cy - h + d);
@@ -627,7 +754,6 @@ export class SandboxView {
     const p = this.toScreen(lm.x, lm.y);
     const s = Math.max(0.7, scale);
 
-    // 等距基座与双门塔
     this.drawIsoBox(
       ctx,
       p.x,
@@ -640,7 +766,6 @@ export class SandboxView {
       '#13181f',
       PALETTE.coldCyan
     );
-    // 左塔柱
     this.drawIsoBox(
       ctx,
       p.x - Math.round(26 * s),
@@ -653,7 +778,6 @@ export class SandboxView {
       '#162022',
       PALETTE.coldCyan
     );
-    // 右塔柱
     this.drawIsoBox(
       ctx,
       p.x + Math.round(26 * s),
@@ -666,7 +790,6 @@ export class SandboxView {
       '#162022',
       PALETTE.coldCyan
     );
-    // 门楣横梁
     ctx.fillStyle = '#243436';
     ctx.strokeStyle = PALETTE.coldCyan;
     ctx.fillRect(
@@ -682,7 +805,6 @@ export class SandboxView {
       Math.round(9 * s) - 1
     );
 
-    // 门心重生信标灯
     ctx.fillStyle = PALETTE.passGreen;
     ctx.fillRect(p.x - 4, p.y - Math.round(31 * s), 8, 3);
 
@@ -705,7 +827,6 @@ export class SandboxView {
     const s = Math.max(0.7, scale);
     const anim = this.sim.gallowsAnim;
 
-    // 处决光晕扩散特效
     if (anim) {
       const progress = anim.timer / anim.maxTimer;
       const haloR = Math.round((34 + progress * 48) * s);
@@ -714,7 +835,6 @@ export class SandboxView {
       ctx.strokeRect(p.x - haloR, p.y - haloR, haloR * 2, haloR * 1.4);
     }
 
-    // 处决高台基座
     this.drawIsoBox(
       ctx,
       p.x,
@@ -728,7 +848,6 @@ export class SandboxView {
       anim ? PALETTE.oxideRed : '#5a3330'
     );
 
-    // 断头台双立柱与顶梁
     const postH = Math.round(42 * s);
     const halfSpan = Math.round(12 * s);
     ctx.fillStyle = '#4e2d28';
@@ -736,7 +855,6 @@ export class SandboxView {
     ctx.fillRect(p.x + halfSpan - 1, p.y - postH, 4, postH);
     ctx.fillRect(p.x - halfSpan - 5, p.y - postH - 4, halfSpan * 2 + 10, 5);
 
-    // 斜刃铡刀动画：平时高悬顶部，处决瞬间急速斩落至底槽
     let bladeDropRatio = 0;
     if (anim) {
       bladeDropRatio = anim.timer < 0.22 ? anim.timer / 0.22 : 1;
@@ -764,7 +882,7 @@ export class SandboxView {
       p.y - Math.round(72 * s),
       'THE GALLOWS // 断头台',
       subText,
-      PALETTE.oxideRed
+      this.sim.laws.law02_richest_exec || anim ? PALETTE.oxideRed : PALETTE.coldCyan
     );
   }
 
@@ -790,7 +908,6 @@ export class SandboxView {
       active ? PALETTE.warnAmber : PALETTE.coldCyan
     );
 
-    // 二层金库顶阁
     this.drawIsoBox(
       ctx,
       p.x,
@@ -837,7 +954,6 @@ export class SandboxView {
       alertOn ? PALETTE.passGreen : PALETTE.coldCyan
     );
 
-    // 防爆装甲门框
     ctx.fillStyle = '#0e1115';
     ctx.strokeStyle = alertOn ? PALETTE.passGreen : '#435855';
     ctx.fillRect(
@@ -864,17 +980,33 @@ export class SandboxView {
   }
 
   private drawFallenRemains(ctx: CanvasRenderingContext2D, scale: number): void {
-    const u = Math.max(2, Math.round(3 * scale));
+    const px = Math.max(2, Math.round(2 * scale));
     for (const ag of this.sim.agents) {
       if (ag.is_alive) continue;
       const p = this.toScreen(ag.x, ag.y);
 
-      // 像素十字墓碑与残骸底座
-      ctx.fillStyle = '#252a32';
-      ctx.fillRect(p.x - u * 2, p.y + u, u * 4, u);
-      ctx.fillStyle = ag.death_cause === 'meteor' ? PALETTE.oxideRed : '#56616d';
-      ctx.fillRect(p.x - Math.ceil(u * 0.5), p.y - u * 2, u, u * 3);
-      ctx.fillRect(p.x - u - 1, p.y - u, u * 2 + 2, u);
+      // 地面像素投影与土堆
+      ctx.fillStyle = '#090b0e';
+      ctx.fillRect(p.x - px * 3, p.y + px, px * 6, px * 2);
+      ctx.fillStyle = '#252b34';
+      ctx.fillRect(p.x - px * 3, p.y, px * 6, px);
+
+      // 像素石碑轮廓（带暗色描边）
+      ctx.fillStyle = '#0b0e12';
+      ctx.fillRect(p.x - px * 2 - 1, p.y - px * 5 - 1, px * 4 + 2, px * 5 + 2);
+      ctx.fillStyle = '#4c5663';
+      ctx.fillRect(p.x - px * 2, p.y - px * 4, px * 4, px * 4);
+      ctx.fillRect(p.x - px, p.y - px * 5, px * 2, px);
+
+      // 碑面高光与死因印记
+      ctx.fillStyle = '#687585';
+      ctx.fillRect(p.x - px, p.y - px * 4, px, px);
+      ctx.fillStyle =
+        ag.death_cause === 'meteor' || ag.death_cause === 'gallows'
+          ? PALETTE.oxideRed
+          : '#2b323c';
+      ctx.fillRect(p.x - Math.floor(px * 0.5), p.y - px * 3, px, px * 2);
+      ctx.fillRect(p.x - px, p.y - px * 2 - Math.floor(px * 0.5), px * 2, Math.max(1, Math.floor(px * 0.6)));
     }
   }
 
@@ -926,10 +1058,145 @@ export class SandboxView {
     }
   }
 
+  /**
+   * 绘制 8x11 像素小人精灵（含双帧迈腿动画、左右朝向、基因风衣、VIP皇冠与暗产公文包）
+   */
+  private drawPixelAgentSprite(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    px: number,
+    ag: Agent,
+    coatMain: string,
+    coatShade: string,
+    isFraudster: boolean,
+    phaseOffset: number
+  ): void {
+    const speed = Math.hypot(ag.vx, ag.vy);
+    const isMoving = !this.sim.paused && speed > 4;
+    const walkFreq = 6.5 + ag.fear * 5.5;
+    const stepPhase = isMoving ? Math.floor(this.animClock * walkFreq + phaseOffset) % 4 : 0;
+    const bobY = stepPhase === 1 || stepPhase === 3 ? -Math.max(1, Math.floor(px * 0.5)) : 0;
+    const facing = ag.vx < -2 ? -1 : 1; // -1 朝左, 1 朝右
+
+    // 锚点对齐脚底 (x, y + 2*px)
+    const ox = x;
+    const oy = y + bobY;
+
+    // 1. 脚下像素地面阴影（不随身体上下弹跳）
+    ctx.fillStyle = 'rgba(6, 8, 11, 0.78)';
+    ctx.fillRect(ox - px * 3, y + px * 2, px * 6, px * 2);
+
+    // 2. 双腿与行走交替迈步帧
+    ctx.fillStyle = '#1b2029';
+    if (stepPhase === 1) {
+      // 左脚前跨、右脚后蹬
+      ctx.fillRect(ox - px * 2, oy + px, px, px * 2);
+      ctx.fillRect(ox + px, oy, px, px * 2);
+    } else if (stepPhase === 3) {
+      // 右脚前跨、左脚后蹬
+      ctx.fillRect(ox - px * 2, oy, px, px * 2);
+      ctx.fillRect(ox + px, oy + px, px, px * 2);
+    } else {
+      // 站立/并步
+      ctx.fillRect(ox - px * 2, oy + px, px, px * 2);
+      ctx.fillRect(ox + px, oy + px, px, px * 2);
+    }
+
+    // 3. 躯干风衣（带 1px 暗色外描边增强深色背景上的清晰轮廓）
+    ctx.fillStyle = '#090b0f';
+    ctx.fillRect(ox - px * 3 - 1, oy - px * 3 - 1, px * 6 + 2, px * 4 + 2);
+
+    // 风衣主色与侧边阴影
+    ctx.fillStyle = coatMain;
+    ctx.fillRect(ox - px * 2, oy - px * 3, px * 4, px * 4);
+    ctx.fillStyle = coatShade;
+    if (facing > 0) {
+      ctx.fillRect(ox - px * 2, oy - px * 3, px, px * 4);
+    } else {
+      ctx.fillRect(ox + px, oy - px * 3, px, px * 4);
+    }
+
+    // 领带 / VIP 金领点缀
+    ctx.fillStyle = ag.is_member ? PALETTE.warnAmber : '#cfd7e0';
+    ctx.fillRect(ox + (facing > 0 ? 0 : -px), oy - px * 3, px, px * 2);
+
+    // 双臂摆动
+    const armSwing = stepPhase === 1 ? px : stepPhase === 3 ? -px : 0;
+    ctx.fillStyle = coatShade;
+    ctx.fillRect(ox - px * 3, oy - px * 2 + (armSwing > 0 ? 0 : 1), px, px * 2);
+    ctx.fillRect(ox + px * 2, oy - px * 2 + (armSwing < 0 ? 0 : 1), px, px * 2);
+
+    // 地下暗产持有者：手边拎着暗紫色秘密公文包/钱袋
+    if (ag.secret_gold >= 5) {
+      const bagX = facing > 0 ? ox + px * 2 : ox - px * 4;
+      const bagY = oy - px + (stepPhase === 1 ? 1 : 0);
+      ctx.fillStyle = '#090b0f';
+      ctx.fillRect(bagX - 1, bagY - 1, px * 2 + 2, px * 2 + 2);
+      ctx.fillStyle = PALETTE.secretPurple;
+      ctx.fillRect(bagX, bagY, px * 2, px * 2);
+      ctx.fillStyle = '#caa0e8';
+      ctx.fillRect(bagX, bagY, px, Math.max(1, Math.floor(px * 0.5)));
+    }
+
+    // 4. 头部与脸部像素（含外描边）
+    ctx.fillStyle = '#090b0f';
+    ctx.fillRect(ox - px * 2 - 1, oy - px * 7 - 1, px * 4 + 2, px * 4 + 2);
+
+    // 复古低饱和肤色
+    ctx.fillStyle = '#d4c1ae';
+    ctx.fillRect(ox - px * 2, oy - px * 6, px * 4, px * 3);
+
+    // 发型 / 欺诈者兜帽帽檐
+    if (isFraudster) {
+      ctx.fillStyle = '#331515';
+      ctx.fillRect(ox - px * 3, oy - px * 7, px * 6, px); // 低檐压帽
+      ctx.fillRect(ox - px * 2, oy - px * 8, px * 4, px);
+    } else {
+      ctx.fillStyle = '#252c36';
+      ctx.fillRect(ox - px * 2, oy - px * 7, px * 4, px);
+      // 后脑勺发梢随朝向偏移
+      ctx.fillRect(facing > 0 ? ox - px * 2 : ox + px, oy - px * 6, px, px * 2);
+    }
+
+    // 双眼像素（中间留鼻梁间距，随行走朝向向左或向右看）
+    const eyeCol = isFraudster ? '#59110e' : '#11151b';
+    const eyeW = Math.max(1, Math.floor(px * 0.75));
+    const eyeH = Math.max(2, px);
+    ctx.fillStyle = eyeCol;
+    if (facing > 0) {
+      ctx.fillRect(ox - Math.floor(px * 0.4), oy - px * 5, eyeW, eyeH);
+      ctx.fillRect(ox + px, oy - px * 5, eyeW, eyeH);
+    } else {
+      ctx.fillRect(ox - px - eyeW, oy - px * 5, eyeW, eyeH);
+      ctx.fillRect(ox + Math.floor(px * 0.4) - eyeW, oy - px * 5, eyeW, eyeH);
+    }
+
+    // 5. VIP 金卡会员：头顶像素三齿皇冠
+    if (ag.is_member) {
+      const crownY = oy - px * 9;
+      ctx.fillStyle = '#090b0f';
+      ctx.fillRect(ox - px * 2 - 1, crownY - 1, px * 4 + 2, px * 2 + 1);
+      ctx.fillStyle = PALETTE.warnAmber;
+      ctx.fillRect(ox - px * 2, crownY + px, px * 4, px);
+      ctx.fillStyle = '#f0ba59';
+      ctx.fillRect(ox - px * 2, crownY, px, px);
+      ctx.fillRect(ox - Math.floor(px * 0.5), crownY, px, px);
+      ctx.fillRect(ox + px, crownY, px, px);
+    }
+
+    // 6. 极度恐慌时头侧冒出像素冷汗滴
+    if (ag.fear >= 0.72 && Math.floor(this.animClock * 5 + phaseOffset) % 2 === 0) {
+      ctx.fillStyle = '#7bb8d4';
+      const sweatX = facing > 0 ? ox - px * 3 : ox + px * 2;
+      ctx.fillRect(sweatX, oy - px * 6, Math.max(2, px), Math.max(2, px));
+    }
+  }
+
   private drawAliveAgents(ctx: CanvasRenderingContext2D, scale: number): void {
     const alive = [...this.sim.getAliveAgents()].sort((a, b) => a.y - b.y);
+    const peace = this.sim.isBaselinePeace();
 
-    // 找出当前账面首富以加注高危准星
     let richestId: string | null = null;
     let maxGold = -Infinity;
     for (const ag of alive) {
@@ -939,70 +1206,122 @@ export class SandboxView {
       }
     }
 
-    const r = Math.max(4, Math.round(5 * scale));
+    const px = Math.max(2, Math.round(2.1 * scale));
 
     for (const ag of alive) {
       const p = this.toScreen(ag.x, ag.y);
       const isHovered = ag.id === this.hoveredAgentId;
+      const isTracked = ag.id === this.trackedAgentId;
       const isRichest = ag.id === richestId && this.sim.laws.law02_richest_exec;
 
-      // 地下暗产持有者脚下紫色隐秘脉冲框
-      if (ag.secret_gold >= 5) {
-        ctx.strokeStyle = PALETTE.secretPurple;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(p.x - r - 3, p.y - r - 3, (r + 3) * 2, (r + 3) * 2);
+      const idNum = Number(ag.id.slice(-3)) || 1;
+      const isFraudster = !peace && (ag.recent_lied > 1 || ag.lying_tendency >= 0.58);
+
+      let coatMain = PALETTE.passGreen;
+      let coatShade = '#1e4734';
+      if (!peace) {
+        if (isFraudster) {
+          coatMain = PALETTE.oxideRed;
+          coatShade = '#72231a';
+        } else if (ag.lying_tendency > 0.38) {
+          coatMain = PALETTE.coldCyan;
+          coatShade = '#293e3d';
+        }
       }
 
-      // 首富死刑锁定框
+      // 账面首富在 LAW-02 下脚底亮氧化红高危圈
       if (isRichest) {
         ctx.strokeStyle = PALETTE.oxideRed;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(p.x - r - 5, p.y - r - 5, (r + 5) * 2, (r + 5) * 2);
-      }
-
-      // 小人色彩：高欺诈/刚行骗为氧化红，守规者为通行绿，中间态为青灰
-      let bodyColor = PALETTE.coldCyan;
-      if (ag.recent_lied > 1 || ag.lying_tendency >= 0.58) {
-        bodyColor = PALETTE.oxideRed;
-      } else if (ag.lying_tendency <= 0.38) {
-        bodyColor = PALETTE.passGreen;
-      }
-
-      // 像素小人躯干与发光信号点
-      ctx.fillStyle = '#0a0c0f';
-      ctx.fillRect(p.x - r - 1, p.y - r - 1, r * 2 + 2, r * 2 + 2);
-      ctx.fillStyle = bodyColor;
-      ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
-
-      // 中心高亮像素核
-      ctx.fillStyle = '#e7edf3';
-      ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
-
-      // 金卡会员琥珀皇冠外环
-      if (ag.is_member) {
-        ctx.fillStyle = PALETTE.warnAmber;
-        ctx.fillRect(p.x - r, p.y - r - 4, r * 2, 3);
-      }
-
-      // 悬停准星放大框
-      if (isHovered) {
-        ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(p.x - r - 6, p.y - r - 6, (r + 6) * 2, (r + 6) * 2);
+        ctx.strokeRect(p.x - px * 4, p.y - px * 8, px * 8, px * 11);
       }
 
-      // 悬浮微缩 ID 标 (如 hell_012)
-      ctx.font = '9px monospace';
-      ctx.fillStyle = isHovered ? '#ffffff' : '#9aa6b2';
-      ctx.textAlign = 'center';
-      ctx.fillText(ag.id, p.x, p.y - r - 6);
+      // 悬停高亮外框
+      if (isHovered && !isTracked) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(p.x - px * 4 - 2, p.y - px * 9, px * 8 + 4, px * 12 + 2);
+      }
 
-      // 气泡弹幕（“千万别当最富的”、“抢会员保命”、“Lying!” 等）
+      // 绘制像素小人本体
+      this.drawPixelAgentSprite(
+        ctx,
+        p.x,
+        p.y,
+        px,
+        ag,
+        coatMain,
+        coatShade,
+        isFraudster,
+        idNum * 0.7
+      );
+
+      const headTopY = p.y - (ag.is_member ? px * 10 : px * 8);
+
+      if (!isTracked) {
+        ctx.font = '9px monospace';
+        ctx.fillStyle = isHovered ? '#ffffff' : '#8d9aa8';
+        ctx.textAlign = 'center';
+        ctx.fillText(ag.id, p.x, headTopY - 3);
+      }
+
       if (ag.bubble_text && ag.bubble_ttl > 0) {
-        this.drawAgentBubble(ctx, p.x, p.y - r - 18, ag.bubble_text);
+        this.drawAgentBubble(ctx, p.x, headTopY - 14, ag.bubble_text);
       }
       ctx.textAlign = 'left';
     }
+  }
+
+  /**
+   * 为当前被玩家点击盯梢的单个像素小人绘制高辨识度动态锁定准星
+   */
+  private drawTrackedReticleOverlay(ctx: CanvasRenderingContext2D, scale: number): void {
+    if (!this.trackedAgentId) return;
+    const target = this.sim.agents.find((a) => a.id === this.trackedAgentId);
+    if (!target) return;
+
+    const p = this.toScreen(target.x, target.y);
+    const px = Math.max(2, Math.round(2.1 * scale));
+    const pulse = Math.round(Math.sin(this.animClock * 7) * 2);
+    const halfW = px * 5 + pulse;
+    const topY = p.y - px * 10 - pulse;
+    const botY = p.y + px * 4 + pulse;
+    const corner = 6;
+
+    ctx.save();
+    ctx.strokeStyle = '#f3c16f';
+    ctx.lineWidth = 2;
+
+    // 四角工程瞄准折线，完整包住像素小人全身
+    ctx.beginPath();
+    // 左上
+    ctx.moveTo(p.x - halfW, topY + corner);
+    ctx.lineTo(p.x - halfW, topY);
+    ctx.lineTo(p.x - halfW + corner, topY);
+    // 右上
+    ctx.moveTo(p.x + halfW - corner, topY);
+    ctx.lineTo(p.x + halfW, topY);
+    ctx.lineTo(p.x + halfW, topY + corner);
+    // 右下
+    ctx.moveTo(p.x + halfW, botY - corner);
+    ctx.lineTo(p.x + halfW, botY);
+    ctx.lineTo(p.x + halfW - corner, botY);
+    // 左下
+    ctx.moveTo(p.x - halfW + corner, botY);
+    ctx.lineTo(p.x - halfW, botY);
+    ctx.lineTo(p.x - halfW, botY - corner);
+    ctx.stroke();
+
+    // 专属反色高亮铭牌
+    const tag = `◈ ${target.id} $${Math.round(target.gold)}`;
+    ctx.font = 'bold 10px monospace';
+    const tw = ctx.measureText(tag).width + 10;
+    ctx.fillStyle = PALETTE.warnAmber;
+    ctx.fillRect(p.x - tw / 2, botY + 4, tw, 14);
+    ctx.fillStyle = '#101216';
+    ctx.textAlign = 'center';
+    ctx.fillText(tag, p.x, botY + 14);
+    ctx.restore();
   }
 
   private drawAgentBubble(
@@ -1036,7 +1355,6 @@ export class SandboxView {
     ctx: CanvasRenderingContext2D,
     scale: number
   ): void {
-    // 1. 红色告警圆圈 `[ 预警：陨石即将坠落 ]`
     const target = this.sim.pendingMeteorTarget;
     if (target && this.sim.laws.law01_meteor) {
       const p = this.toScreen(target.x, target.y);
@@ -1056,7 +1374,6 @@ export class SandboxView {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // 十字锁定靶标
       ctx.beginPath();
       ctx.moveTo(p.x - rad - 10, p.y);
       ctx.lineTo(p.x + rad + 10, p.y);
@@ -1075,13 +1392,11 @@ export class SandboxView {
       ctx.restore();
     }
 
-    // 2. 天降陨石弹道与像素爆炸动画
     for (const exp of this.sim.explosions) {
       const p = this.toScreen(exp.x, exp.y);
       const progress = exp.timer / exp.maxTimer;
 
       ctx.save();
-      // 前 0.2s 陨石火球高速斜劈入地
       if (progress < 0.22) {
         const dropT = progress / 0.22;
         const startX = p.x + Math.round((1 - dropT) * 140 * scale);
@@ -1097,7 +1412,6 @@ export class SandboxView {
         ctx.fillRect(startX - 8, startY - 8, 16, 16);
       }
 
-      // 冲击波同心圆与像素破片飞溅
       const shockR = Math.round((18 + progress * 115) * scale);
       ctx.strokeStyle = progress < 0.5 ? PALETTE.warnAmber : PALETTE.oxideRed;
       ctx.lineWidth = Math.max(1, Math.round(3 * (1 - progress)));
@@ -1126,7 +1440,7 @@ export class SandboxView {
     }
   }
 
-  // ==================== 右侧监控仪表盘图表与数据更新 ====================
+  // ==================== 右侧图表与监控 DOM 更新 ====================
 
   private renderGiniChart(): void {
     const ctx = this.giniCtx;
@@ -1137,7 +1451,6 @@ export class SandboxView {
     ctx.fillStyle = PALETTE.bg;
     ctx.fillRect(0, 0, w, h);
 
-    // 0.25 / 0.50 / 0.75 参考水平刻度虚线
     ctx.strokeStyle = '#1f2630';
     ctx.lineWidth = 1;
     ctx.font = '9px monospace';
@@ -1152,7 +1465,6 @@ export class SandboxView {
       ctx.fillText(mark.toFixed(2), 4, y + 3);
     }
 
-    // 0.60 社会撕裂警戒线
     const warnY = Math.floor(h - 0.6 * (h - 14) - 7) + 0.5;
     ctx.save();
     ctx.strokeStyle = '#5c2622';
@@ -1171,7 +1483,6 @@ export class SandboxView {
     const plotBottom = h - 7;
     const plotH = h - 14;
 
-    // 折线下方纯色低透工程块填充（无渐变）
     ctx.fillStyle = 'rgba(62, 92, 90, 0.22)';
     ctx.beginPath();
     ctx.moveTo(plotLeft, plotBottom);
@@ -1202,7 +1513,6 @@ export class SandboxView {
     }
     ctx.stroke();
 
-    // 最新数据点靶心
     const latestGini = hist[hist.length - 1];
     ctx.fillStyle = latestGini >= 0.6 ? PALETTE.oxideRed : PALETTE.warnAmber;
     ctx.fillRect(Math.round(lastX - 3), Math.round(lastY - 3), 6, 6);
@@ -1210,11 +1520,11 @@ export class SandboxView {
 
   private renderStructureRing(): void {
     const ctx = this.structureCtx;
-    const size = 78;
+    const size = 72;
     const cx = size / 2;
     const cy = size / 2;
-    const outerR = 34;
-    const innerR = 21;
+    const outerR = 31;
+    const innerR = 19;
 
     ctx.clearRect(0, 0, size, size);
 
@@ -1251,22 +1561,120 @@ export class SandboxView {
     ctx.fillText(`${aliveCount}`, cx, cy + 1);
     ctx.fillStyle = PALETTE.textDim;
     ctx.font = '8px monospace';
-    ctx.fillText('ALIVE', cx, cy + 11);
+    ctx.fillText('ALIVE', cx, cy + 10);
     ctx.textAlign = 'left';
+  }
+
+  private updateDossierDom(): void {
+    if (!this.trackedAgentId) {
+      this.dom.trackerEmpty.classList.remove('hidden');
+      this.dom.dossierCard.classList.add('hidden');
+      return;
+    }
+
+    const target = this.sim.agents.find((a) => a.id === this.trackedAgentId);
+    if (!target) {
+      this.trackedAgentId = null;
+      return;
+    }
+
+    this.dom.trackerEmpty.classList.add('hidden');
+    this.dom.dossierCard.classList.remove('hidden');
+
+    this.dom.dosId.textContent = target.id;
+
+    // 状态徽章
+    this.dom.dosStatus.className = 'dos-badge';
+    if (!target.is_alive) {
+      const reasonMap: Record<string, string> = {
+        meteor: '死于天降陨石',
+        gallows: '死于首富断头台',
+        witch_stampede: '死于圈层踩踏',
+        poverty: '破产淘汰',
+      };
+      this.dom.dosStatus.textContent = reasonMap[target.death_cause ?? ''] ?? '已淘汰';
+      this.dom.dosStatus.classList.add('dead');
+    } else if (target.is_member) {
+      this.dom.dosStatus.textContent = '存活 · VIP 金卡';
+      this.dom.dosStatus.classList.add('vip');
+    } else {
+      this.dom.dosStatus.textContent = '存活 · 平民';
+    }
+
+    // 账面资产与全镇排名
+    const rankInfo = this.sim.getAgentWealthRank(target.id);
+    if (rankInfo) {
+      const rankWarn =
+        rankInfo.rank === 1 && this.sim.laws.law02_richest_exec
+          ? ' [死刑锁定!]'
+          : ` (第 ${rankInfo.rank} 名)`;
+      this.dom.dosGold.textContent = `$${target.gold.toFixed(0)}${rankWarn}`;
+      this.dom.dosGold.style.color =
+        rankInfo.rank === 1 && this.sim.laws.law02_richest_exec
+          ? PALETTE.oxideRed
+          : PALETTE.textMain;
+    } else {
+      this.dom.dosGold.textContent = `$${target.gold.toFixed(0)} (已出局)`;
+      this.dom.dosGold.style.color = PALETTE.textDim;
+    }
+
+    // 地下暗产
+    if (target.secret_gold >= 1) {
+      this.dom.dosSecret.textContent = `$${target.secret_gold.toFixed(0)} (代持:${target.white_glove_id ?? '无'})`;
+      this.dom.dosSecret.style.color = '#c190e0';
+    } else {
+      this.dom.dosSecret.textContent = '$0 (无暗产)';
+      this.dom.dosSecret.style.color = PALETTE.textDim;
+    }
+
+    // 欺诈基因定性
+    const genePct = Math.round(target.lying_tendency * 100);
+    const geneTag =
+      genePct >= 60 ? '高危贪婪' : genePct <= 32 ? '本分老实' : '摇摆投机';
+    this.dom.dosGene.textContent = `${genePct}% · ${geneTag}`;
+    this.dom.dosFear.textContent = `${Math.round(target.fear * 100)}%`;
+    this.dom.dosAction.textContent = target.last_action;
   }
 
   private updateDashboardDom(): void {
     const breakdown = this.sim.getPopulationBreakdown();
     const alive = this.sim.getAliveAgents();
+    const vipRatio =
+      breakdown.aliveCount > 0
+        ? Math.round((breakdown.memberCount / breakdown.aliveCount) * 100)
+        : 0;
 
-    // 顶栏与主状态
+    // 顶栏遥测
     this.dom.hudAlive.textContent = `${breakdown.aliveCount}/${AGENT_COUNT}`;
-    this.dom.hudVip.textContent = `${breakdown.memberCount}`;
+    this.dom.hudVip.textContent = `${breakdown.memberCount} (${vipRatio}%)`;
     this.dom.hudExecCd.textContent = this.sim.laws.law02_richest_exec
       ? `${300 - (this.sim.round % 300)}r`
       : 'OFF';
     this.dom.hudFps.textContent = `${this.currentFps}`;
 
+    // 顶部实验观察引导横幅同步
+    const isBase = this.sim.isBaselinePeace();
+    this.dom.obsBanner.classList.toggle('is-baseline', isBase);
+    if (isBase) {
+      this.dom.obsTag.textContent = '基线对照组';
+      this.dom.obsHint.textContent = SCENARIO_PRESETS.baseline.observationHint;
+      this.dom.btnHeroStart.textContent = '▶ 开启 LAW-01 观察人性变化';
+      this.dom.btnHeroStart.classList.remove('secondary-mode');
+    } else {
+      const labelMap: Record<ScenarioId, string> = {
+        baseline: '基线对照组',
+        tragedy: '剧本 1 · 公地悲剧',
+        capital_flight: '剧本 2 · 资本外逃',
+        stampede: '剧本 3 · 圈层踩踏',
+        custom: '自定义复合实验',
+      };
+      this.dom.obsTag.textContent = labelMap[this.sim.activeScenario];
+      this.dom.obsHint.textContent = this.sim.getObservationHint();
+      this.dom.btnHeroStart.textContent = '↺ 回到正常基线';
+      this.dom.btnHeroStart.classList.add('secondary-mode');
+    }
+
+    // 运行状态
     if (this.sim.paused) {
       this.dom.simStatusText.textContent = 'SIMULATION PAUSED [ HOLD ]';
       this.dom.simStatusText.classList.add('is-paused');
@@ -1278,7 +1686,7 @@ export class SandboxView {
     }
 
     this.dom.genCounter.textContent = String(this.sim.generation);
-    this.dom.roundCounter.textContent = String(this.sim.round).padStart(5, '0');
+    this.dom.roundCounter.textContent = String(this.sim.round).padStart(4, '0');
 
     let sumGold = 0;
     let sumSecret = 0;
@@ -1286,16 +1694,16 @@ export class SandboxView {
       sumGold += ag.gold;
       sumSecret += ag.secret_gold;
     }
-    this.dom.totalGold.textContent = `$${Math.round(sumGold)}`;
-    this.dom.darkGold.textContent = `$${Math.round(sumSecret)}`;
+    this.dom.wealthSummary.textContent = `GOLD $${Math.round(sumGold)} | DARK $${Math.round(sumSecret)}`;
 
-    // 基尼读数
+    // 基尼读数与 Tab 徽章
     const gini = this.sim.getGini();
     this.dom.giniValue.textContent = gini.toFixed(3);
+    this.dom.giniMiniBadge.textContent = gini.toFixed(2);
     this.dom.giniValue.style.color =
       gini >= 0.6 ? PALETTE.oxideRed : PALETTE.textMain;
 
-    // 危机水位
+    // 危机水位条
     const decPct = Math.round(this.sim.deception_level);
     const panicPct = Math.round(this.sim.panic_level * 100);
     this.dom.deceptionVal.textContent = `${decPct}%`;
@@ -1303,12 +1711,26 @@ export class SandboxView {
     this.dom.panicVal.textContent = `${panicPct}%`;
     this.dom.panicFill.style.width = `${panicPct}%`;
 
-    if (this.sim.laws.law01_meteor && decPct >= 75) {
+    if (this.sim.laws.law03_member_witch) {
+      this.dom.panicLabel.textContent = `PANIC LEVEL (恐慌度 | VIP占比 ${vipRatio}% / 90%踩踏线)`;
+    } else {
+      this.dom.panicLabel.textContent = 'PANIC LEVEL (全镇平均恐慌度)';
+    }
+
+    if (isBase) {
+      this.dom.meteorWarnTag.textContent = 'PEACE BASELINE';
+      this.dom.meteorWarnTag.classList.remove('critical');
+      this.dom.deceptionBar.classList.remove('flash-alert');
+    } else if (this.sim.laws.law01_meteor && decPct >= 75) {
       this.dom.meteorWarnTag.textContent = 'METEOR ARMED';
       this.dom.meteorWarnTag.classList.add('critical');
       this.dom.deceptionBar.classList.add('flash-alert');
+    } else if (this.sim.laws.law03_member_witch && vipRatio >= 75) {
+      this.dom.meteorWarnTag.textContent = 'STAMPEDE RISK';
+      this.dom.meteorWarnTag.classList.add('critical');
+      this.dom.deceptionBar.classList.remove('flash-alert');
     } else {
-      this.dom.meteorWarnTag.textContent = 'NOMINAL';
+      this.dom.meteorWarnTag.textContent = 'EXPERIMENT ON';
       this.dom.meteorWarnTag.classList.remove('critical');
       this.dom.deceptionBar.classList.remove('flash-alert');
     }
@@ -1325,23 +1747,10 @@ export class SandboxView {
     this.dom.barExploiter.style.width = `${pExp}%`;
     this.dom.barOut.style.width = `${pOut}%`;
 
-    // 悬停受试体探针
-    if (this.hoveredAgentId) {
-      const target = this.sim.agents.find((a) => a.id === this.hoveredAgentId);
-      if (target) {
-        const stateStr = target.is_alive
-          ? target.is_member
-            ? 'ALIVE [VIP 金卡]'
-            : 'ALIVE [平民]'
-          : `DEAD [${target.death_cause ?? 'out'}]`;
-        this.dom.inspector.textContent = `${target.id} | ${stateStr} | GOLD: $${target.gold.toFixed(0)} | SECRET: $${target.secret_gold.toFixed(0)} | LYING_GENE: ${target.lying_tendency.toFixed(2)} | FEAR: ${(target.fear * 100).toFixed(0)}% | GLOVE: ${target.white_glove_id ?? 'NONE'}`;
-      }
-    } else {
-      this.dom.inspector.textContent =
-        '[ 移动光标至任意受试体小人查看隐藏基因 lying_tendency、地下暗产与白手套代持关系 ]';
-    }
+    // 个体迷你档案卡更新
+    this.updateDossierDom();
 
-    // 增量追加滚动日志（向上推滚屏）
+    // 大事件播报增量追加
     const latestEntry = this.sim.logs[0];
     if (latestEntry && latestEntry.id > this.lastRenderedLogId) {
       const newEntries = [];
@@ -1356,12 +1765,13 @@ export class SandboxView {
 
       const frag = document.createDocumentFragment();
       for (const entry of newEntries) {
+        this.totalMajorEvents++;
         const row = document.createElement('div');
         row.className = 'log-line';
 
         const timeSpan = document.createElement('span');
         timeSpan.className = 'log-time';
-        timeSpan.textContent = `${entry.timestamp} -`;
+        timeSpan.textContent = `[${entry.timestamp}]`;
 
         const msgSpan = document.createElement('span');
         msgSpan.className = `log-cat-${entry.category}`;
@@ -1373,11 +1783,12 @@ export class SandboxView {
       }
 
       this.dom.logViewport.appendChild(frag);
-      while (this.dom.logViewport.childElementCount > 140) {
+      while (this.dom.logViewport.childElementCount > 80) {
         this.dom.logViewport.removeChild(this.dom.logViewport.firstElementChild!);
       }
 
       this.lastRenderedLogId = latestEntry.id;
+      this.dom.eventCountBadge.textContent = String(this.totalMajorEvents);
       if (!this.isLogHovered) {
         this.dom.logViewport.scrollTop = this.dom.logViewport.scrollHeight;
       }
